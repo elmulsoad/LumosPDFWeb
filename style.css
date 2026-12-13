@@ -1,0 +1,608 @@
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;color:#182f2b;background:#faf9f5;font:16px/1.5 "Segoe UI",sans-serif}
+button,input,textarea{font:inherit;color:inherit;border:0;border-radius:10px;padding:10px 14px;min-height:44px}
+button{cursor:pointer;background:#e8eeea;font-weight:600}button:hover{filter:brightness(.94)}button:disabled{opacity:.45}
+input,textarea{border:1px solid #cfd9d3;min-width:0}textarea{min-height:140px}
+.primary,.on{background:#176351;color:white}
+h1,h2{font-family:Georgia,serif;font-weight:500;line-height:1.12;overflow-wrap:anywhere}h1{font-size:clamp(36px,5vw,58px);margin:12px 0}h2{margin:0}
+small{letter-spacing:2px;font-size:11px;font-weight:700}
+#login{display:grid;place-items:center;min-height:100dvh;background:#e5eee7}
+form,dialog{background:white;border-radius:22px;padding:32px;width:min(430px,94vw);border:0;color:inherit;box-shadow:0 20px 60px #123f381a}
+form input,form button,#body>*{width:100%;margin-top:12px}
+main{display:grid;grid-template-columns:245px 1fr;min-height:100dvh}
+aside{background:#123f38;color:#fff;padding:32px 20px;display:flex;flex-direction:column;gap:16px}
+strong{display:flex;align-items:center;gap:8px;font: bold 28px Georgia;letter-spacing:-1px;margin-bottom:24px}
+aside button{color:#e3f1e9;background:none;text-align:left;overflow-wrap:anywhere}nav button{display:block;width:100%}aside button:hover,aside .on{background:#ffffff1f}#newlist{border:1px dashed #88a49b}
+footer{margin-top:auto;font-size:14px;color:#b4dec6}footer button{display:block}
+article{padding:36px 5vw;min-width:0}
+header,#tools{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#search{width:min(390px,55%)}
+.intro{margin:50px 0 26px;color:#176351}.intro h1{color:#182f2b}
+#grid{display:grid;gap:28px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+#empty{grid-column:1/-1;padding:60px 16px;text-align:center;border:1px dashed #b5c7be;border-radius:18px}
+.cover{display:flex;flex-direction:column;justify-content:space-between;align-items:start;width:100%;text-align:left;padding:22px;aspect-ratio:4/5;background:linear-gradient(115deg,#fff1,transparent),hsl(var(--h) 30% 27%);border-left:6px solid #0002;color:white;box-shadow:0 6px 12px #182f2b15}
+.cover b{font:24px/1.25 Georgia;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+#grid header{font-size:13px;margin-top:8px}#grid header button{padding:6px;background:transparent;color:#176351}
+#reader{height:100dvh;display:flex;flex-direction:column}
+#reader header{padding:10px;background:#123f38;color:white}#reader header button{color:#123f38;white-space:nowrap}
+#name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tools{justify-content:center;padding:8px;flex-wrap:wrap;gap:5px;font-size:14px}#tools button{padding:8px 12px}#page{width:64px;padding:6px}
+#scroll{background:#dfe4e1;flex:1;overflow:auto;padding:12px}
+.sheet{position:relative;margin:auto;box-shadow:0 5px 18px #0002}
+canvas{width:100%;display:block}.overlay{position:absolute;inset:0;mix-blend-mode:multiply}
+.drawing{touch-action:none;cursor:crosshair;user-select:none}i{position:absolute;background:#ffdf38aa;pointer-events:none}
+dialog::backdrop{background:#0b221f80}label{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
+#body button{overflow-wrap:anywhere}#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;padding:14px 20px;background:#15241f;color:white;border-radius:12px}
+@media(max-width:720px){main{display:block}aside{padding:14px;gap:8px;display:grid;grid-template-columns:1fr auto}strong{margin:0;font-size:23px}nav{grid-row:2;grid-column:1/-1;display:flex;overflow:auto;white-space:nowrap}nav button{width:auto}footer{grid-row:1;grid-column:2}footer span{display:none}#newlist{grid-row:3;padding:6px;justify-self:start}article{padding:16px}.intro{margin:24px 0}#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.cover{padding:12px}.cover b{font-size:18px;-webkit-line-clamp:4}#grid header{font-size:12px;gap:0}#tools button{padding:6px 9px}dialog{padding:18px}}
+
+#reader #tools{gap:4px}
+#tools button{padding:6px 10px}
+.words,.overlay{position:absolute;inset:0;overflow:hidden}
+.words span{position:absolute;white-space:pre;line-height:1;color:transparent;transform-origin:0 0;cursor:text}
+.words span::selection{background:#3983f766}
+.words .hit{background:#f5ac4480}
+.overlay{pointer-events:none}
+.overlay.drawing{pointer-events:auto}
+#reader.night .sheet{filter:invert(1) hue-rotate(180deg)}
+#reader.night #scroll{background:#15191d}
+
+#body .thumbs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.thumbs canvas{margin-bottom:5px}
+dialog{max-height:90dvh;overflow:auto;padding:22px}
+dialog>header{position:sticky;top:-22px;background:white;padding:10px 0;z-index:1}
+#body .actions{display:flex;gap:6px;flex-wrap:wrap}
+.actions button{flex:1;padding:8px}
+#body p{font-size:14px;margin:12px 0 4px;overflow-wrap:anywhere}
+#body>button{text-align:left}
+#body>button.primary{text-align:center}
+#body button{white-space:pre-wrap}
+#body .warn{color:#913805}
+#body .field{display:grid;gap:4px;font-weight:600}
+#body .field input{width:100%}
+#toast{z-index:10}
+@media(max-width:760px),(max-height:550px){#reader #tools{display:flex;flex-wrap:nowrap;justify-content:start;overflow:auto;padding:6px;scrollbar-width:thin}#tools>*{flex:none;white-space:nowrap}#reader header{padding:6px}#reader header button{font-size:14px}#tools #edit{order:-1}#tools #find{order:-1}}
+
+#body select{padding:12px;border:1px solid #ccd8d2;border-radius:8px;background:white;font:inherit}
+#body>div:not(.actions,.thumbs)>button{display:block;margin:6px 0;text-align:left;width:100%}
+/* Reader workspace */
+#reader{background:#fff;color:#30333b;font:14px/1.4 "Segoe UI",sans-serif;--accent:#d23735}
+#reader button,#selectionMenu button{background:transparent;color:inherit;border-radius:5px;font-weight:400;font-size:13px;min-height:30px;white-space:nowrap}
+#reader button:hover,#selectionMenu button:hover{background:#eceff4;filter:none}
+#reader>header{background:#e9ebef;color:#41444c;padding:5px 10px 0;min-height:40px;justify-content:start;gap:5px}
+#reader>header button{padding:4px 12px}
+#reader #back{color:#b92c29;font-weight:600}
+#name{background:white;border-radius:8px 8px 0 0;font-size:13px;font-weight:500;padding:8px 20px;max-width: min(440px,55vw);align-self:end}
+#name:before{content:"PDF";display:inline-block;vertical-align:middle;margin-right:8px;background:#dc3d38;color:white;border-radius:3px;font:bold 9px/18px Arial;padding:0 4px}
+#organize{margin-left:auto}
+#tabs{display:flex;padding:0 12px;gap:8px;border-bottom:1px solid #eceef2;overflow-x:auto;flex:none}
+#tabs button{border-radius:0;padding:9px 15px;border-bottom:3px solid transparent}
+#tabs button.active{border-color:var(--accent);color:var(--accent);font-weight:600}
+#reader #tools{flex:none;display:flex;justify-content:flex-start;align-items:center;flex-wrap:nowrap;overflow:auto;scrollbar-width:thin;padding:6px 14px;gap:3px;box-shadow:0 1px 4px #3332;z-index:1}
+#reader #tools button{order:0;flex:none;display:grid;justify-items:center;gap:4px;min-width:62px;padding:5px 9px;font-size:12px}
+#tools hr{border:0;border-left:1px solid #dedfe4;height:38px;margin:0 6px}
+#reader svg,#selectionMenu svg{display:block;width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#tools :is(#edit,#change,#arrange,#type) svg{color:#cc3936}
+#tools :is(#marker,#underline,#strike,#ink) svg{box-shadow:0 3px var(--ink)}
+#reader #tools .on{background:#fceae8;color:#b82f2d}
+#desk{min-height:0;display:flex;flex:1}
+#reader #scroll{background:#e4e6ea;scrollbar-gutter:stable;padding:14px;min-width:0}
+#reader.night #scroll{background:#23252a}
+#reader .sheet{box-shadow:0 1px 5px #19202944}
+#rail{padding:8px 5px;background:#fafbfc;border-right:1px solid #d4d7de;display:flex;flex-direction:column;gap:8px}
+#rail button{padding:9px;color:#575f6d}
+#rail svg{width:19px;height:19px}
+#bar{display:flex;align-items:center;gap:6px;border-top:1px solid #d7dae0;padding:4px 14px;background:#fafbfc;font-size:13px;font-variant-numeric:tabular-nums}
+#bar>span:empty{flex:1}
+#bar button{padding:3px 11px;font-size:18px}
+#bar #zoom{font-size:12px}
+#bar input{width:55px;min-height:27px;padding:2px 4px;border-radius:4px;text-align:center;border:1px solid #c8cdd3}
+#selectionMenu{position:fixed;z-index:20;width:244px;max-width:96vw;max-height:96dvh;overflow:auto;background:white;color:#232731;border:1px solid #d8dce3;border-radius:10px;padding:6px;box-shadow:0 6px 28px #14223830;font:14px "Segoe UI",sans-serif}
+#selectionMenu>button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;text-align:left}
+#selectionMenu svg{width:18px;height:18px}
+.swatches{display:flex;justify-content:space-evenly;gap:3px;padding:8px 4px 12px;border-bottom:1px solid #e5e6e9;margin-bottom:4px}
+:is(#selectionMenu,#body) .swatches button{display:block;width:23px;height:23px;border-radius:50%;padding:0;margin:0;min-height:0}
+.swatches button[aria-pressed=true]{outline:2px solid #414959;outline-offset:2px}
+.words{user-select:text;-webkit-user-select:text}
+.words span::selection{background:#3582ef66;color:transparent}
+#body button{font-size:14px}
+@media(max-width:720px){
+ #rail{display:none}
+ #reader #scroll{scrollbar-gutter:auto}
+ #reader>header button{padding:5px}
+ #reader #name{padding:8px}
+ #reader #tabs{padding:0 4px;gap:0;justify-content:space-evenly}
+ #tabs button{padding:9px 7px}
+ #reader #tools{padding:4px;gap:0}
+ #reader #tools button{padding:6px;min-width:54px;font-size:11px}
+ #reader #bar{gap:2px;padding:4px}
+ #bar button{padding:4px 8px;min-height:36px}
+ #bar input{width:42px}
+ #selectionMenu>button{min-height:42px}
+}
+
+/* Library */
+#library{background:white;color:#282d36;font:14px/1.5 "Segoe UI",sans-serif}
+#library aside{background:#f4f5f8;color:#252b36;border-right:1px solid #e2e5ea;padding:22px 14px;gap:10px}
+#library strong{font:600 22px "Segoe UI",sans-serif;letter-spacing:-.5px;padding-left:8px}
+#library strong img,#signin img{border-radius:9px}
+#library aside button,#library #newlist{min-height:38px;font-weight:400;color:#444d5c;border-radius:6px;padding:8px 14px;border:0}
+#library aside button:hover{background:#e9ecf1}
+#library aside .on{background:#ffe7e5;color:#b82923;font-weight:600}
+#library #newlist{color:#bd332f}
+#library footer{color:#227358;padding-left:8px}
+#library footer button{padding-left:0}
+#library article{padding:24px clamp(18px,4vw,60px)}
+#library #search{background:#f5f6f8;border-color:#edeef0;min-height:38px;border-radius:6px}
+#library #add,#empty button,dialog .primary,#signin .primary{background:#cf3731;color:white;border-radius:6px;min-height:38px}
+#library .intro{display:flex;align-items:center;gap:12px;margin:32px 0 16px;color:#707785}
+#library .intro small{display:none}
+#library h1,#library h2,dialog h2,#signin h1{font:600 23px "Segoe UI",sans-serif;color:#252b36;margin:0}
+#layout{margin-left:auto;flex:none;background:#f1f3f6;color:#343943;min-height:32px;font:14px "Segoe UI";padding:6px 10px;border-radius:6px}
+#count{white-space:nowrap}
+#grid.rows{display:block;border-top:1px solid #e9ebee}
+#grid.rows>div{display:flex;align-items:center;border-bottom:1px solid #edf0f3;padding:5px 8px;gap:18px}
+#grid.rows>div:hover{background:#f7f8fa}
+#grid.rows .cover{flex:1;min-width:0;aspect-ratio:auto;background:none;border:none;box-shadow:none;color:#30333c;display:flex;flex-direction:row;justify-content:start;align-items:center;gap:15px;padding:8px 0;filter:none}
+#grid.rows .cover small:first-child{background:#db4038;color:white;letter-spacing:0;padding:10px 4px 5px;border-radius:3px;font:bold 10px Arial;clip-path:polygon(0 0,70% 0,100% 25%,100% 100%,0 100%)}
+#grid.rows .cover b{display:block;font:500 15px "Segoe UI",sans-serif;white-space:nowrap;text-overflow:ellipsis}
+#grid.rows .cover small:last-child{margin-left:auto;white-space:nowrap;letter-spacing:0;font-size:12px;font-weight:400;color:#67707d}
+#grid.rows header{margin:0;gap:24px;color:#667080}
+#grid.rows header button{font-weight:500;color:#b43029}
+#empty{border-color:#dddfe4;margin-top:16px;background:#fafbfc}
+#login{background:#f2f4f7}
+@media(max-width:720px){
+ #library article,#library aside{padding:12px}
+ #library #newlist{padding:4px 10px}
+ #grid.rows>div{padding:4px 0;gap:8px}
+ #grid.rows header span,#grid.rows .cover small:last-child{display:none}
+ #grid.rows .cover{gap:8px}
+ #library .intro{gap:6px;margin:14px 0}
+ #library h1{font-size:19px}
+}
+@media(max-width:720px){
+ #grid.rows header{gap:5px}
+ #grid.rows header span{display:block;font-size:11px;white-space:nowrap}
+ #grid.rows header button{padding:4px}
+}
+/* Two compact command rows, with document navigation over the workspace. */
+#reader{position:relative}
+#reader>header{min-height:32px;padding:0 8px;gap:6px;flex:none}
+#reader>header #name{font-size:12px;padding:4px 10px;max-width:32vw;align-self:center;border-radius:5px}
+#reader>header #name:before{font-size:8px;line-height:15px}
+#reader>header button{min-height:28px;font-size:12px;padding:3px 8px}
+#reader #tabs{margin-left:8px;gap:3px;border:0;padding:0;min-width:0}
+#reader #tabs button{border-bottom-width:2px;min-height:30px;padding:3px 11px}
+#reader #tools{gap:2px;padding:2px 8px;scrollbar-width:none}
+#reader #tools button{display:flex;align-items:center;gap:5px;min-width:0;min-height:30px;padding:4px 7px;font-size:12px}
+#reader #tools svg{width:16px;height:16px}
+#reader #tools hr{height:18px;margin:0 4px;flex:none}
+#reader #tools #penOptions:before{content:"";width:12px;height:12px;background:var(--pen);border-radius:50%;box-shadow:0 0 0 1px #0002}
+#reader #penOptions svg{display:none}
+#reader #bar{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:3;gap:1px;padding:2px 5px;max-width:98vw;background:#fffffff2;backdrop-filter:blur(10px);border:1px solid #c9cfd9;border-radius:20px;box-shadow:0 2px 12px #18233425;font-size:12px;white-space:nowrap}
+#reader #bar button{display:flex;align-items:center;justify-content:center;border-radius:50%;padding:0;width:25px;height:25px;min-height:0;font-size:17px}
+#reader #bar #page{appearance:textfield;padding:0;width:36px;min-height:22px;font-size:12px;background:#eef1f5;border:0}
+#page::-webkit-inner-spin-button,#page::-webkit-outer-spin-button{appearance:none;margin:0}
+#reader #bar #percent{min-width:34px;text-align:center}
+#reader #bar #zoom svg{width:15px;height:15px}
+#reader #bar>span:empty{height:15px;width:1px;background:#d1d5db;flex:none;margin:0 4px}
+#reader.writingNow #bar{visibility:hidden}
+#reader #scroll{padding-bottom:58px}
+#reader .strokes{position:absolute;inset:0;width:100%;height:100%;stroke:none;fill:none;pointer-events:none;stroke-linejoin:round;stroke-linecap:round}
+#reader #penPanel{position:fixed;z-index:6;background:white;border-radius:10px;border:1px solid #dbdee5;padding:12px;box-shadow:0 6px 24px #14223830;font-size:12px;max-width:98vw;max-height:calc(100dvh - 74px);overflow:auto}
+#penPanel>div{display:flex;justify-content:space-between;gap:7px;padding:8px 0 0}
+#penPanel .penColors{margin-bottom:14px}
+#reader #penPanel button{padding:0;min-height:0;border:1px solid #0002}
+#reader #penPanel .penColors button{border-radius:50%;height:24px;width:24px}
+#reader #penPanel .penSizes button{height:40px;width:34px;display:grid;place-items:center;font-size:11px}
+.penSizes span{width:23px;border-radius:8px;background:#253549}
+#penPanel [aria-pressed=true]{outline:2px solid #526074;outline-offset:2px}
+@media(max-width:900px){
+ #reader>header #name{display:none}
+ #reader #tabs{margin:0;gap:0}
+ #reader #tabs button{padding:4px 7px}
+ #reader #tools button{padding:4px 6px}
+}
+@media(max-width:560px){
+ #reader>header{padding:0 3px;gap:0;justify-content:space-between}
+ #reader #organize,#reader #back{font-size:0;width:30px;margin:0;padding:0}
+ #reader #organize:before{content:"☰";font-size:17px}
+ #reader #back:before{content:"‹";font:24px/1 Arial}
+ #reader #tabs{flex:1;justify-content:space-evenly}
+ #reader #tabs button{padding:2px 4px;font-size:12px}
+ #reader #tools{padding:2px 4px}
+ #reader #bar button{width:29px;height:29px}
+}
+
+
+#scroll{position:relative;overflow-anchor:none;touch-action:pan-x pan-y;overscroll-behavior:contain}.sheet{background:white;margin:0 auto 14px;isolation:isolate}.sheet canvas{height:100%}.marking .overlay{pointer-events:auto;touch-action:none;cursor:crosshair;user-select:none}.marking .words{user-select:none}#reader #tools #savePdf{color:#b7312f}
+
+#reader #percent{cursor:pointer;border-radius:4px;padding:4px 2px}
+#reader #percent:hover{background:#e7ecf3}
+#reader #bar{touch-action:none}
+#zoomPanel{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(55px + env(safe-area-inset-bottom));background:white;padding:8px;border:1px solid #d7dde5;border-radius:12px;box-shadow:0 5px 22px #14223824;z-index:5;width:min(300px,96vw)}
+#zoomPanel input{width:100%;min-height:24px;padding:0;accent-color:#c53b32}
+#reader #zoomPanel button{padding:4px;font-size:12px}
+#zoomPanel .actions{display:flex;justify-content:space-between}
+#reader.paper #scroll{background:#bdb19d}
+
+#reader.paper .sheet canvas{mix-blend-mode:multiply}
+#reader.paper .words span::selection{background:#788fd075}
+#scroll.textTool .words{cursor:text}
+#scroll.textTool .words span{cursor:text}
+#selectionMenu strong{display:block;margin:4px 8px;font:600 13px "Segoe UI",sans-serif}
+#selectionMenu .swatches,#body .swatches{flex-wrap:wrap;row-gap:10px;padding-bottom:6px}
+#body .swatches{max-width:270px;margin-inline:auto}
+#body>div.swatches>button:not(.moreColors){width:23px;margin:0}
+:is(#selectionMenu,#body,#reader #penPanel) button.moreColors{display:flex;align-items:center;gap:8px;flex:0 0 100%;width:100%;text-align:left;border:0;border-radius:5px;background:#f3f5f8;color:#30333b;height:auto;min-height:30px;padding:6px 9px;font:13px "Segoe UI",sans-serif;margin:0}
+.moreColors:before{content:"";display:inline-block;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,var(--chosen) 35%,white 36% 45%,transparent 46%),conic-gradient(#f44,#ff0,#0d8,#18e,#e4e,#f44)}
+#penPanel .penColors{margin-bottom:8px}
+#reader #penPanel .moreColors{margin-bottom:12px}
+#colorDialog{width:min(430px,97vw);padding:18px}
+#colorDialog header{top:-18px}
+#colorDialog .bigPalette{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin:12px 0 20px}
+#colorDialog .bigPalette button{border:1px solid #0001;border-radius:4px;min-height:0;padding:0;aspect-ratio:1}
+#colorDialog .bigPalette button:is(:hover,:focus-visible,[aria-pressed=true]){outline:2px solid #354255;outline-offset:1px;filter:none}
+#colorDialog .actions{display:flex;gap:8px}
+#colorDialog input[type=color]{padding:3px;width:52px}
+#colorDialog input[type=text],#colorDialog input:not([type]){flex:1;font-family:monospace}
+@media(max-width:500px){#colorDialog .bigPalette{gap:3px}#colorDialog{padding:12px}}
+/* Document tabs and display settings */
+#reader #name{display:none}
+#reader>header{gap:3px;min-width:0}
+#reader #tabs{flex:none;margin:0;gap:0}
+#reader>header #tabs button{padding-inline:8px}
+#documents,#docTabs,.docTab{display:flex;align-items:center;min-width:0}
+#documents{gap:3px;flex:1}
+#docTabs{gap:3px;overflow-x:auto;scrollbar-width:none}
+.docTab{flex:none;border-radius:6px;background:#00000008}
+.docTab.chosen{background:white;box-shadow:0 1px 2px #0001}
+#documents .docTab button,#documents #addTab{min-height:26px;padding:3px 5px;font:12px "Segoe UI",sans-serif;background:none;color:inherit}
+#documents .docTab button:first-child{max-width:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding-left:9px}
+#documents .docTab button:last-child,#documents #addTab{font-size:16px;width:25px;flex:none}
+#documents .docTab button:hover,#documents #addTab:hover{background:#82828220}
+#library #documents{margin:14px 0;max-width:100%}
+#library #docTabs{scrollbar-width:thin}
+#reader #fold,#reader .themeSwitch,.themeSwitch{display:grid;place-items:center;flex:none;min-height:28px;width:30px;padding:4px;border-radius:6px;background:transparent;color:inherit}
+#reader #fold svg,#reader .themeSwitch svg,.themeSwitch svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#libraryMode{order:3}
+#library #add{margin-left:auto;white-space:nowrap}
+#loginMode{position:absolute;top:16px;right:16px}
+#reader #fold:hover,.themeSwitch:hover{background:#80808022}
+#reader #tabs button.active{color:#c53531}
+#reader #desk{position:relative}
+#findBox{position:absolute;z-index:5;right:18px;top:8px;display:flex;align-items:center;gap:3px;background:white;border:1px solid #cdd3dd;box-shadow:0 3px 15px #151a2430;border-radius:10px;padding:4px;width:min(375px,95vw);font-size:12px}
+#findText{min-height:30px;flex:1;min-width:0;padding:4px 8px;border:0;background:transparent;color:inherit;border-radius:5px}
+#findCount{white-space:nowrap;color:#515965;font-variant-numeric:tabular-nums}
+#reader #findBox button{font-size:17px;min-width:28px;padding:0 5px}
+.matchLayer{position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;overflow:hidden}
+.matchLayer span{position:absolute;background:#ffe85999;border-radius:2px}
+.matchLayer .currentMatch{background:#ff972dc9;outline:1px solid #d45f02}
+#reader.paper .sheet,.thumbs.paper .preview{background:#f6ebcd radial-gradient(ellipse at 46% 34%,#fff6db66,transparent 78%);box-shadow:0 1px 5px #35251a2b}
+.thumbs .preview{display:block;margin-bottom:5px;isolation:isolate}
+.thumbs .preview canvas{margin:0}
+.thumbs.paper canvas{mix-blend-mode:multiply}
+.thumbs.night canvas{filter:invert(1) hue-rotate(180deg)}
+#colorDialog{width:min(326px,96vw);padding:12px;border-radius:13px}
+#colorDialog header{top:-12px;padding:0}
+#colorDialog h2{font-size:17px}
+#colorDialog header button{min-height:28px;padding:3px 9px}
+#colorDialog .bigPalette{gap:3px;margin:10px 0 12px}
+#colorDialog .actions>*{min-height:31px;font-size:13px;padding:4px 8px}
+#colorDialog .actions input[type=color]{width:40px;padding:2px}
+@media(max-width:960px){
+ #reader>header #tabs button{padding:3px 5px}
+ #reader #organize,#reader #back{font-size:0;width:26px;padding:0;flex:none}
+ #reader #back:before{content:"‹";font:24px/1 Arial}
+ #reader #organize:before{content:"☰";font-size:15px}
+ #documents .docTab button:first-child{max-width:112px}
+}
+@media(max-width:610px){
+ #reader>header{flex-wrap:wrap;gap:0;padding:0 3px}
+ #reader #tabs{flex:1;overflow-x:auto;min-width:0;justify-content:space-between}
+ #reader #documents{order:20;flex:0 0 100%;padding:1px 3px 4px}
+ #reader #documents:has(.docTab:only-child){display:none}
+ #reader #documents #docTabs{flex:1}
+ #reader #tabs button{font-size:11px;padding:2px 3px}
+ #reader #uiMode,#reader #fold{width:25px}
+ #library #search{width:auto;flex:1}
+ #library #add{padding:6px 8px;font-size:13px}
+ #findBox{right:2.5vw}
+}
+/* Neutral dark application chrome. Page pixels use only the PDF view. */
+.darkUI{color-scheme:dark;--d0:#171717;--d1:#212121;--d2:#2f2f2f;--d3:#424242;--fg:#ececec;--muted:#b4b4b4}
+.darkUI body,.darkUI #login,.darkUI #library,.darkUI #reader,.darkUI #reader #tools{background:var(--d1);color:var(--fg)}
+.darkUI #library aside,.darkUI #reader>header,.darkUI #reader #rail{background:var(--d0);color:var(--fg);border-color:var(--d3)}
+.darkUI #reader #scroll{background:#141414}
+.darkUI #reader #tools{box-shadow:0 1px 0 #3c3c3c}
+.darkUI #reader #tools hr{border-color:var(--d3)}
+.darkUI #reader #rail button,.darkUI #library aside button,.darkUI #library #newlist,.darkUI #library #title,.darkUI #reader #back,.darkUI #reader #tools #savePdf,.darkUI #reader #tabs .active,.darkUI #grid.rows .cover,.darkUI #grid.rows header button,.darkUI #signin h1,.darkUI dialog h2,.darkUI #empty h2{color:var(--fg)}
+.darkUI #reader #tabs .active{border-color:white}
+.darkUI #library .intro,.darkUI #grid.rows header,.darkUI #grid.rows .cover small:last-child,.darkUI #findCount{color:var(--muted)}
+.darkUI #library #search,.darkUI input,.darkUI textarea,.darkUI #body select,.darkUI #reader #bar #page,.darkUI #layout,.darkUI #empty,.darkUI .docTab{background:var(--d2);color:var(--fg);border-color:var(--d3)}
+.darkUI input::placeholder{color:#aaa}
+.darkUI #reader #findText{background:transparent;color:var(--fg)}
+.darkUI #grid.rows,.darkUI #grid.rows>div,.darkUI .swatches{border-color:#393939}
+.darkUI #reader #tools .on,.darkUI #library aside .on,.darkUI .docTab.chosen,.darkUI #reader button:hover,.darkUI #library aside button:hover,.darkUI #grid.rows>div:hover,.darkUI #selectionMenu button:hover{background:#393939;color:#fff}
+.darkUI #signin,.darkUI dialog,.darkUI dialog>header,.darkUI #selectionMenu,.darkUI #reader #penPanel,.darkUI #reader #bar,.darkUI #reader #zoomPanel,.darkUI #reader #findBox{background:var(--d2);border-color:#494949;color:var(--fg)}
+.darkUI dialog button:not(.primary):not(.on),.darkUI #reader #penPanel .moreColors,.darkUI #selectionMenu .moreColors,.darkUI #body .moreColors{background-color:#414141;color:var(--fg)}
+.darkUI #body .warn{color:#ffaf82}
+.darkUI #reader #percent:hover,.darkUI #reader #bar>span:empty{background:var(--d3)}
+.darkUI .penSizes span{background:#eee}
+.darkUI .swatches button[aria-pressed=true],.darkUI #penPanel [aria-pressed=true]{outline-color:white}
+.darkUI .sheet,.darkUI .preview{color-scheme:light}
+.darkUI #reader #tools :is(#edit,#arrange,#type,#change) svg{color:#ff938a}
+
+
+.darkUI #reader>header #tabs button,.darkUI #reader>header #organize{color:#d0d0d0}
+.darkUI #reader>header #tabs button.active{color:#fff;border-color:#eee}
+.darkUI #reader #documents .docTab:not(.chosen){background:transparent}
+.darkUI #reader #documents .docTab:not(.chosen) button{color:#bcbcbc}
+#reader #documents .docTab.chosen{box-shadow:inset 0 -2px #cf3731}
+.darkUI #reader #documents .docTab.chosen{background:#393939;box-shadow:inset 0 -2px #ececec}
+#reader #documents .docTab.chosen button:first-child{font-weight:600}
+.darkUI #reader #documents #addTab,.darkUI #reader #documents .docTab.chosen button{color:#fff}
+.darkUI #library footer{color:#85dfb7}
+.darkUI .docTab button:hover,.darkUI .themeSwitch:hover{background:#ffffff18}
+#reader #documents{overflow:hidden}
+@media(max-width:610px){
+ #reader #documents:has(.docTab:only-child){display:flex;flex:0 0 26px;order:0;padding:0}
+ #reader #documents:has(.docTab:only-child) #docTabs{display:none}
+ #reader #documents:has(.docTab:only-child) #addTab{display:block}
+}
+@media(max-width:375px){
+ #reader #documents:has(.docTab:only-child){display:none}
+}
+#reader #fullDisplay{display:grid;place-items:center;width:28px;flex:none;padding:3px}
+#reader #fullDisplay svg{width:16px;height:16px}
+#reader.immersive{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;z-index:50;background:#111}
+#reader.immersive>:not(#desk):not(#typeBar),#reader.immersive #desk>:not(#scroll):not(#quickTools):not(#selectionMenu):not(#drawPop){display:none!important}
+#reader.immersive #desk,#reader.immersive #scroll{width:100%;height:100%;padding:0;margin:0;border:0;scrollbar-width:none;scrollbar-gutter:auto}
+#reader.immersive #scroll::-webkit-scrollbar{display:none}
+#reader.immersive #scroll .sheet{margin:0!important;box-shadow:none}
+@media(max-width:430px){#reader>header #tabs button{padding-inline:2px}#reader #fullDisplay{width:23px}#reader #documents:has(.docTab:only-child){display:none}}
+#quickTools{display:none}
+#reader.immersive #quickTools{display:flex;position:absolute;z-index:9;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));align-items:center;gap:3px;padding:3px;background:#fffffff2;color:#24262b;border:1px solid #0002;border-radius:12px;box-shadow:0 2px 12px #0002;backdrop-filter:blur(10px)}
+#reader #quickTools button{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;font-size:13px}
+#reader #quickTools svg{width:17px;height:17px}
+#quickHighlight svg{box-shadow:0 3px var(--quickColor)}
+#reader #quickTools button[aria-pressed=true]{background:#e2e7ee;font-weight:600}
+.darkUI #reader.immersive #quickTools{background:#242424f5;color:#eee;border-color:#555}
+.darkUI #reader #quickTools button[aria-pressed=true]{background:#484848}
+@media(pointer:coarse){#reader #quickTools button{min-height:38px}}
+/* Compact menus and selection feedback */
+#selectionMenu{width:199px;padding:4px;border-radius:8px;font-size:12px}
+#selectionMenu>button,#reader #selectionMenu>button{padding:5px 8px;min-height:27px;gap:8px;font-size:12px}
+#selectionMenu svg,#reader #selectionMenu svg{width:15px;height:15px}
+#selectionMenu .swatches{padding:5px 1px;gap:5px 3px;margin:0}
+#selectionMenu .swatches button:not(.moreColors){height:19px;width:19px;min-height:0;padding:0}
+#selectionMenu button.moreColors,#reader #selectionMenu button.moreColors{font-size:12px;min-height:24px;padding:3px 7px}
+#selectionMenu strong{font-size:12px;margin:3px 6px}
+#selectionMenu .actions{display:flex;gap:4px;margin-top:4px}
+#selectionMenu .actions button{flex:1;min-height:28px;padding:4px 6px;font-size:12px;background:#8881}
+#selectionMenu .deleteMark{color:#be342c}
+.darkUI #selectionMenu .deleteMark{color:#ffa59a}
+#reader #eraseModes{position:fixed;z-index:14;background:white;border:1px solid #8885;border-radius:9px;box-shadow:0 5px 18px #0002;padding:4px}
+#reader #eraseModes button{display:block;width:100%;padding:6px 11px;text-align:left}
+#reader #eraseModes button[aria-pressed=true]{background:#8883;font-weight:600}
+.darkUI #reader #eraseModes{background:#2f2f2f}
+#scroll.erasing .overlay{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='10' fill='white' fill-opacity='.35' stroke='%23333'/%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='white'/%3E%3C/svg%3E") 12 12,crosshair}
+#scroll:not(.marking):not(.textTool) .strokes path{pointer-events:stroke;touch-action:none;cursor:move}
+.overlay .pickedMark{outline:1.5px dashed #1466ea;outline-offset:2px}
+.strokes .pickedMark{filter:drop-shadow(0 0 1px white) drop-shadow(0 0 2px #2184ff)}
+#body .markColor{flex:none;width:22px;min-height:22px;height:22px;padding:0;border-radius:50%;border:1px solid #80808066}
+@media(pointer:coarse){#selectionMenu>button,#reader #selectionMenu>button{min-height:34px}}
+
+#reader.immersive #quickTools{background:#ffffffc4;border-color:#8884;backdrop-filter:blur(7px)}
+.darkUI #reader.immersive #quickTools{background:#242424c4}
+#reader #quickTools #quickDraw{gap:3px;padding-inline:7px}
+#quickDraw svg{border-bottom:2px solid var(--nib)}
+#reader #drawPop{position:absolute;z-index:15;right:12px;top:max(61px,calc(env(safe-area-inset-top) + 61px));width:min(278px,94vw);max-height:calc(100dvh - 75px);overflow:auto;background:#fffffff7;border:1px solid #7774;box-shadow:0 5px 24px #14182433;border-radius:13px;padding:10px;font-size:12px}
+#reader #drawPop :is(#penPanel,#eraseModes){position:static;padding:0;background:none;box-shadow:none;border:0;overflow:visible;margin:7px 0 12px}
+#reader #drawPop #usePen{display:flex;gap:8px;align-items:center;width:100%;padding:5px;font-weight:600}
+#reader #drawPop #usePen svg{width:16px;height:16px}
+#reader #drawPop #usePen.on{background:#8882}
+#reader #drawPop #eraseModes{margin-bottom:0}
+#reader #drawPop #penPanel>div{gap:3px}
+#reader #drawPop #penPanel .penSizes button{width:14%}
+#reader #drawPop #penPanel .penColors button{width:min(23px,9vw)}
+#reader #drawPop #penPanel .penColors{margin-bottom:6px}
+#scroll.typeHere .sheet,#scroll.typeHere .words span{cursor:text;user-select:none}
+#scroll.changeHere .editableLine{outline:1px dashed #327cd7;outline-offset:2px;background:#77aaff12;cursor:text;user-select:none}
+#scroll.changeHere .editableLine:hover{background:#87baff33;outline-style:solid}
+#scroll .typedMark,#scroll .inlineText{position:absolute;z-index:2;white-space:pre;cursor:text;padding:0;margin:0;min-height:0;font-weight:400;letter-spacing:normal;box-sizing:content-box;border-radius:0;border:0}
+#scroll .typedMark:hover{outline:1px dashed #357ce4}
+#scroll .sheet{overflow:clip}
+#scroll .inlineText{outline:1.5px solid #3781e8;resize:none;overflow:auto;background:#ffffffed;z-index:4;color-scheme:light}
+#scroll.marking .typedMark,#scroll.textTool .typedMark,#scroll.typeHere .typedMark{pointer-events:none}
+#reader #typeBar{position:fixed;z-index:30;display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:5px;background:white;color:#25252a;border:1px solid #9995;border-radius:9px;box-shadow:0 3px 15px #0002;max-width:calc(100vw - 12px)}
+#reader #typeBar :is(input,button,select){font:13px 'Segoe UI',sans-serif;min-height:30px;padding:3px 5px;border:1px solid #8885;border-radius:5px}
+#typeBar input[type=color]{width:32px}
+#typeBar input[type=number]{width:56px}
+#typeBar select{max-width:115px}
+#reader #typeBar #applyText{background:#176351;color:white;min-width:30px}
+.moveText{touch-action:none;cursor:move}
+.darkUI #reader :is(#drawPop,#typeBar){background:#282828f7;color:#eee}
+
+/* Translucent controls stay separate from the document's color treatment. */
+:root{--pane:linear-gradient(132deg,#ffffffdc,#f3f7ffbd);--glassLine:#ffffffec;--glassShadow:inset 0 1px 0 #ffffffb0,0 5px 18px #18355013,0 1px 3px #152f5117;--hoverGlass:#ffffffb0}
+.darkUI{--pane:linear-gradient(135deg,#36383ce8,#26282cd9);--glassLine:#ffffff27;--glassShadow:inset 0 1px 0 #ffffff12,0 5px 20px #0003;--hoverGlass:#ffffff15}
+#library,#reader,#login{background:radial-gradient(ellipse at 0 8%,#ceecff,transparent 56%),radial-gradient(ellipse at 98% 0%,#ffded640,transparent 55%),linear-gradient(140deg,#f3f6fe,#f8f9fd 70%,#e6ecfc)}
+.darkUI :is(#library,#reader,#login){background:radial-gradient(ellipse at top left,#303743,transparent 56%),linear-gradient(140deg,#191a1d,#222326)}
+#library aside,.darkUI #library aside,#reader>header,.darkUI #reader>header,#reader #tools,.darkUI #reader #tools,#reader #rail,.darkUI #reader #rail{background:var(--pane);backdrop-filter:blur(20px) saturate(150%);border-color:var(--glassLine)}
+#library aside{border-radius:0 25px 25px 0;box-shadow:var(--glassShadow)}
+#library #search,#library #layout,#library #grid.rows,#signin,.darkUI #library #search,.darkUI #library #layout,.darkUI #library #grid.rows,.darkUI #signin{background:var(--pane);border:1px solid var(--glassLine);box-shadow:var(--glassShadow);border-radius:18px}
+#library #grid.rows{padding:5px 12px}
+#library #grid.rows>div:last-child{border-bottom:0}
+#library #grid.rows>div:hover{border-radius:13px;background:var(--hoverGlass)}
+#library #add,#library aside button,#library #newlist,#reader #tools button,#reader .docTab,#reader .docTab button{border-radius:14px}
+#reader #tools,.darkUI #reader #tools{box-shadow:0 1px 8px #18355015,inset 0 -1px 0 var(--glassLine)}
+#reader #tools button:hover,#reader #rail button:hover{background:var(--hoverGlass);box-shadow:var(--glassShadow)}
+#reader #documents .docTab.chosen,.darkUI #reader #documents .docTab.chosen{background:var(--hoverGlass);box-shadow:var(--glassShadow)}
+#reader #documents .docTab.chosen button:first-child:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#ea554b;margin:0 5px 1px 0}
+#reader #scroll{background:linear-gradient(135deg,#e0e9f1,#e6e6ef 60%,#dae3ee)}
+.darkUI #reader #scroll{background:linear-gradient(145deg,#16171b,#191a1e)}
+#reader.night #scroll{background:#16171a}
+#reader.paper #scroll{background:#bdb19d}
+html body :is(#reader #bar,#findBox,#selectionMenu,#reader #zoomPanel,#reader #typeBar,#reader #penPanel,#reader #eraseModes,#reader #drawPop,#collectionMenu,dialog){
+ background:var(--pane);backdrop-filter:blur(24px) saturate(155%);box-shadow:var(--glassShadow);border:1px solid var(--glassLine)}
+html body #reader #bar{border-radius:24px}
+html body dialog>header{background:transparent}
+html body #reader #drawPop :is(#penPanel,#eraseModes){border:none;box-shadow:none;backdrop-filter:none;background:none}
+#reader #collectionMenu{position:fixed;z-index:32;top:38px;right:10px;width:min(338px,94vw);max-height:min(70dvh,570px);overflow:auto;border-radius:19px;padding:10px;color:inherit}
+#reader #collectionMenu h2{font:600 16px 'Segoe UI',sans-serif;margin:5px 9px 10px}
+#reader #collectionMenu summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:10px;border-radius:12px;font-weight:600}
+#collectionMenu summary::before{content:'›';font-size:19px;line-height:16px}
+#collectionMenu details[open] summary::before{transform:rotate(90deg)}
+#collectionMenu summary small{margin-left:auto;background:#8882;border-radius:20px;padding:2px 7px}
+#reader #collectionMenu button{display:block;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:9px 10px 9px 30px;width:100%;border-radius:12px}
+#reader #collectionMenu summary:hover,#reader #collectionMenu button:hover{background:var(--hoverGlass)}
+#reader #collectionMenu button.currentFile{font-weight:600;background:#5594e71a}
+#reader #collectionMenu button::before{content:'PDF';color:#d44439;font:bold 10px 'Segoe UI';margin-right:8px}
+.darkUI #reader #collectionMenu button::before{color:#ff968a}
+#collectionMenu p{padding:4px 12px;font-size:13px}
+#reader #collectionMenu summary span{overflow-wrap:anywhere;min-width:0}
+#scroll .inlineText,.darkUI #scroll .inlineText{background:transparent;caret-color:currentColor;pointer-events:auto;user-select:text;-webkit-user-select:text;min-height:1.3em;outline:1px dashed #3283ca;scrollbar-width:none;overflow:hidden}
+#scroll .inlineText.editSource,.darkUI #scroll .inlineText.editSource{background:#fffef9f5;outline:1px solid #398af7}
+#scroll .lineTarget{display:none}
+#scroll.changeHere .lineTarget{display:block;position:absolute;z-index:1;overflow:hidden;color:transparent;white-space:pre;line-height:1;user-select:none;cursor:text;border-radius:2px}
+#scroll .typedMark{z-index:2}
+#reader #typeBar{border-radius:14px}
+@media(max-width:720px){#library aside{border-radius:0 0 18px 18px}#library #grid.rows{padding:3px 6px}}
+
+#reader #tools button.markOptions{font-size:12px;margin-left:-4px;padding:3px 5px 3px 3px;border-radius:0 10px 10px 0;min-width:17px}
+#reader #tools :is(#marker,#underline,#strike){padding-right:4px;border-radius:12px 0 0 12px}
+#markupPanel,#commentBox{position:fixed;z-index:1300;width:min(222px,94vw);padding:9px;background:rgba(252,253,255,.97);color:#202734;border:1px solid #909cac54;box-shadow:0 6px 24px #11233930;border-radius:13px;backdrop-filter:blur(14px)}
+.darkUI :is(#markupPanel,#commentBox){background:#2c2c2ef7;color:#eee}
+#markupPanel .swatches{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;padding:8px 0 0;margin:0}
+#markupPanel .swatches button:not(.moreColors){width:21px;height:21px;min-height:0;border-radius:50%;padding:0}
+#markupPanel .moreColors{width:100%;font-size:12px}
+#markupPanel .highlightChoice{display:block;width:100%;padding:6px 9px;text-align:left;border-radius:7px;font-size:13px}
+#markupPanel .highlightChoice[aria-pressed=true]{background:#239c8224}
+#markupPanel .highlightChoice[aria-pressed=true]:after{content:'✓';float:right}
+#scroll.commentMode .sheet *{cursor:crosshair;user-select:none}
+#scroll .sheet .commentPin{position:absolute;transform:translate(-50%,-50%);left:0;top:0;margin:0;z-index:4;padding:3px;border:1px solid #69490c4a;border-radius:7px;width:22px;height:22px;min-height:0;cursor:pointer;box-shadow:0 1px 4px #10182024;color:#382d15}
+#scroll .commentPin svg{display:block;fill:none;stroke:currentColor;stroke-width:2;width:14px;height:14px;pointer-events:none}
+#commentBox textarea{display:block;width:100%;padding:6px;min-height:68px;height:78px;resize:vertical;box-sizing:border-box;font:14px/1.35 'Segoe UI',sans-serif;border-radius:7px}
+#commentBox>div{display:flex;justify-content:flex-end;gap:4px;margin-top:6px}
+#commentBox button{font-size:12px;padding:4px 8px}
+#commentBox button:last-child{background:#117764;color:white;border-radius:10px}
+
+/* Android reader */
+html.androidReader{-webkit-text-size-adjust:100%;text-size-adjust:100%;--phoneInk:#146858;--phoneSoft:#dff3ee}
+html.androidReader.darkUI{--phoneInk:#92e4d2;--phoneSoft:#24413f}
+.androidReader #reader>header{height:43px;min-height:43px;flex-flow:row nowrap;align-items:center;justify-content:space-between;padding:1px 5px;gap:1px;border:none}
+.androidReader #reader :is(#rail,#tabs,#documents,#organize,#uiMode,#fullDisplay,#quickTools){display:none!important}
+.androidReader #reader>header button:not([hidden]){display:flex;flex:none;align-items:center;justify-content:center;width:39px;height:39px;padding:0;border-radius:15px;color:inherit;background:transparent;box-shadow:none}
+.androidReader #reader>header button:active{background:var(--phoneSoft)}
+.androidReader #reader>header #back:before{content:none}
+.androidReader #reader>header button svg{width:21px;height:21px}
+.androidReader #reader>header #phoneTitle{flex:1;min-width:0;justify-content:start;gap:3px;padding-left:3px}
+.androidReader #reader #phoneTitle #name{display:block;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 15px/1.3 Roboto,system-ui,sans-serif}
+.androidReader #reader #phoneTitle svg{width:14px;flex:none}
+.androidReader #reader>header #savePdf{color:var(--phoneInk)}
+.androidReader #reader #tools:not([hidden]){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:2px 4px 4px;gap:1px;overflow:visible;border-radius:0 0 17px 17px;z-index:2}
+.androidReader #reader #tools button:not([hidden]){display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:45px;gap:3px;margin:0;padding:2px 0;white-space:nowrap;border-radius:14px;letter-spacing:0;font:500 12px/1.2 Roboto,system-ui,sans-serif;color:inherit}
+.androidReader #reader #tools button:is(.on,.phoneActive,:active){background:var(--phoneSoft);color:var(--phoneInk)}
+.androidReader #reader #tools button svg{width:21px;height:21px;stroke-width:1.8}
+.androidReader #reader #scroll{padding:5px 4px 65px;scrollbar-gutter:auto;scrollbar-width:none}
+.androidReader #scroll .sheet{border-radius:6px;margin-bottom:9px}
+.androidReader #reader #bar{padding:2px 6px;border-radius:24px;font-size:13px;bottom:max(9px,env(safe-area-inset-bottom))}
+.androidReader #reader #bar button{width:32px;height:32px;font-size:19px}
+.androidReader #reader #bar #page{width:38px;min-height:27px;font-size:14px;border-radius:12px}
+.androidReader #reader #bar #percent{font-size:13px;min-width:40px}
+.androidReader #reader #bar #zoom svg{width:18px;height:18px}
+.androidReader #reader #findBox{border-radius:18px;max-width:calc(100% - 12px)}
+.androidReader #reader #findText{font-size:16px;min-width:0}
+.androidReader dialog{border-radius:23px;padding:18px;max-height:88dvh}
+.androidReader dialog>header{top:-18px}
+.androidReader dialog #body button{font-size:15px;min-height:40px;border-radius:14px}
+.androidReader dialog #body .phoneSheet{width:100%;display:grid;gap:3px}
+.androidReader #body .phoneAction,.androidReader #markupPanel .phoneAction,.androidReader #markupPanel .highlightChoice,.androidReader #reader #eraseModes button{display:flex;gap:10px;align-items:center;padding:11px;text-align:left;line-height:1.3;font-size:15px;min-height:43px;border-radius:13px;background:transparent;color:inherit}
+.androidReader :is(.phoneSheet,#markupPanel,#eraseModes) svg{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.androidReader #body .phoneAction svg{color:var(--phoneInk)}
+.androidReader .phoneGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.androidReader #body .phoneGrid button{min-height:57px;background:#8195a011;padding:9px;font-size:14px;gap:7px}
+.androidReader .phoneDocument{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.androidReader .phoneDocument .phoneAction{flex:1;min-width:0;overflow-wrap:anywhere}
+.androidReader .phoneDocument button:last-child{font-size:20px!important;width:40px;flex:none}
+.androidReader :is(.pageModes,.phoneMarkKinds){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.androidReader #body .pageModes button,.androidReader #markupPanel .phoneMarkKinds button{flex-direction:column;justify-content:center;gap:6px;padding:11px 2px;font-size:14px;border:1px solid #8c939d40}
+.androidReader #body .pageModes [data-mode=day]{background:#fff;color:#2b3440}
+.androidReader #body .pageModes [data-mode=paper]{background:#f6ebcd;color:#62481d}
+.androidReader #body .pageModes [data-mode=night]{background:#232730;color:white}
+.androidReader #body .pageModes button svg{color:inherit}
+.androidReader #body .pageModes [aria-pressed=true]{box-shadow:0 0 0 2px var(--phoneInk)}
+.androidReader #reader :is(#penPanel,#eraseModes,#markupPanel,#selectionMenu,#collectionMenu,#commentBox),.androidReader #selectionMenu{border-radius:18px;max-height:calc(100dvh - 106px);overflow:auto}
+.androidReader #reader #markupPanel{width:min(322px,96vw);padding:10px}
+.androidReader #reader #markupPanel .phoneAction{font-size:13px}
+.androidReader #reader #markupPanel .phoneAction svg{box-shadow:0 3px var(--ink)}
+.androidReader #reader #markupPanel [aria-pressed=true]:is(.phoneAction,.highlightChoice),.androidReader #body .phoneAction:is(:active,[aria-pressed=true]),.androidReader #reader #eraseModes [aria-pressed=true]{background:var(--phoneSoft);color:var(--phoneInk)}
+.androidReader #reader #markupPanel .highlightChoice:after{margin-left:auto}
+.androidReader #reader #markupPanel .swatches button:not(.moreColors){width:29px;height:29px}
+.androidReader #reader #penPanel .penColors button{width:28px;height:28px}
+.androidReader #reader #penPanel .penSizes button{font-size:13px}
+.androidReader #reader #markupPanel .moreColors,.androidReader #reader #penPanel .moreColors{min-height:37px;font-size:14px}
+.androidReader #selectionMenu{width:min(246px,92vw);padding:7px}
+.androidReader #selectionMenu>button{font-size:14px;min-height:36px}
+.androidReader #selectionMenu .swatches button:not(.moreColors){height:26px;width:26px}
+.androidReader .words,.androidReader .pdfText{line-height:1;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none}
+.androidReader .pdfText{position:absolute;top:0;left:0;transform-origin:0 0;--text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size,1));--min-font-size-inv:calc(1 / var(--min-font-size,1))}
+.androidReader .pdfText[data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}
+.androidReader .pdfText[data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}
+.androidReader .pdfText[data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}
+.androidReader .pdfText :is(span,br){position:absolute;white-space:pre;transform-origin:0 0;line-height:1;color:transparent;font-size:calc(var(--text-scale-factor) * var(--font-height,0px));transform:rotate(var(--rotate,0deg)) scaleX(var(--scale-x,1)) scale(var(--min-font-size-inv));cursor:text;letter-spacing:normal;word-spacing:normal}
+.androidReader .pdfText span::selection{background:#3884ed55;color:transparent}
+.androidReader .pdfText br::selection{background:transparent}
+.androidReader .pdfText .markedContent{display:contents}
+.androidReader .pdfText{touch-action:pan-x pan-y}
+.androidReader #reader #scroll .words{user-select:text;-webkit-user-select:text}
+.androidReader #reader #scroll.marking .words{user-select:none;-webkit-user-select:none}
+.androidReader #library button,.androidReader #library input{border-radius:15px}
+.androidReader #library #grid .cover{border-radius:16px}
+.androidReader #library input,.androidReader #library #search{font-size:16px}
+.androidReader #library .intro{row-gap:8px}
+.androidReader #library #grid .cover b{font-size:15px}
+@media(max-width:355px){.androidReader #reader>header button:not([hidden]){width:35px}.androidReader #reader #tools button:not([hidden]){font-size:11.5px}}
+@media(orientation:landscape) and (max-height:480px){.androidReader #reader #tools button:not([hidden]){flex-direction:row;gap:5px;font-size:13px;min-height:36px}}
+
+.androidReader #reader #tools button#marker{border-radius:14px}
+.androidReader #reader #tools :is(#marker,#pen,#eraser,#view){position:relative}
+.androidReader #reader #tools :is(#marker,#pen,#eraser,#view)::after{content:'';position:absolute;top:10px;left:calc(50% + 14px);width:4px;height:4px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg);opacity:.72}
+.androidReader #reader #penPanel{font-size:14px;max-width:calc(100vw - 12px)}
+.androidReader #reader #penPanel .penColors{display:flex;gap:6px;flex-wrap:wrap}
+.androidReader #reader #penPanel .penSizes{display:flex;gap:4px;flex-wrap:wrap}
+.androidReader #reader #penPanel .penSizes button{flex:1;min-width:34px}
+.androidReader #reader #bar #zoom svg{height:19px;width:19px}
+.androidReader #reader #tools button#marker svg{box-shadow:0 2px var(--ink)}
+.androidReader #reader #scroll .pdfText br{user-select:none}
+.androidReader #reader #phoneTitle #name{background:transparent}
+.androidReader #reader #phoneTitle #name:before{display:none}
+.androidReader #reader #tools button#pen svg{color:var(--penInk,currentColor)}
+.androidReader #reader #tools button#eraser.on{background:var(--phoneSoft)}
+.androidReader .phoneSheet .phoneAction span{white-space:normal}
+@media(min-width:430px){.androidReader #reader #tools button:not([hidden]){font-size:13px}}
+
+.androidReader #toast{bottom:64px;padding:9px 14px;border-radius:18px;max-width:92vw;font:14px/1.35 Roboto,system-ui,sans-serif;pointer-events:none}
+
+html[data-ipad]{-webkit-text-size-adjust:100%;font-family:system-ui}
+[data-ipad] body{font-family:system-ui;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+[data-ipad] #library .intro{flex-wrap:wrap;gap:12px}
+[data-ipad] #cloudSettings{background:#126958;color:white;border-radius:18px;padding:8px 18px;min-height:44px}
+[data-ipad] #offlineState{font-size:12px;letter-spacing:.02em;text-transform:none}
+[data-ipad] #library,[data-ipad] #reader{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+[data-ipad] #body p{overflow-wrap:anywhere}
+[data-ipad] #body a[download]{display:block;color:inherit;padding:12px;text-align:center}
+[data-ipad] #reader #penPanel label{display:flex;align-items:center;gap:9px;min-height:42px;font:14px system-ui}
+[data-ipad] #penPanel input{width:20px;height:20px;accent-color:#127969}
+[data-ipad] #reader #tools .ipadExtra{display:none!important}
+@media(min-width:680px){
+html[data-ipad] #reader #tools:not([hidden]){grid-template-columns:repeat(10,minmax(0,1fr));padding:3px max(8px,calc(50% - 450px)) 6px}
+html[data-ipad] #reader #tools button.ipadExtra:not([hidden]){display:flex!important}
+html[data-ipad] #reader #tools button:not([hidden]){min-height:48px;font-size:13px;border-radius:14px}
+html[data-ipad] #reader>header{height:50px;min-height:50px;padding-inline:12px;gap:6px}
+html[data-ipad] #reader>header button:not([hidden]){height:44px;width:44px}
+html[data-ipad] #reader>header #phoneTitle{font-size:16px}
+html[data-ipad] #reader #bar{bottom:max(12px,env(safe-area-inset-bottom))}
+}
+
+html[data-ipad]:not(.dark) #reader #penPanel{background:rgba(249,251,253,.97);color:#182f2b;font-family:system-ui;max-height:calc(100dvh - 130px);overflow:auto}
