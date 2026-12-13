@@ -1,0 +1,38 @@
+name: Publish Lumos
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lumos-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Stage the public reader
+        run: |
+          mkdir public
+          cp -r index.html manifest.webmanifest icon192.png icon512.png app.js storage.js style.css sw.js vendor public/
+          test -s public/vendor/pdf.worker.min.mjs
+          test -s public/vendor/wasm/mupdf-wasm.wasm
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
