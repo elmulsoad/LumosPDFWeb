@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lumos · PDF library</title><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon192.png">
+<style>body{margin:0;display:grid;min-height:100dvh;place-items:center;text-align:center;font:16px system-ui;color:#123f38;background:#faf9f5}img,button{border-radius:20px}button{font:inherit;padding:10px 24px;background:#126958;color:white;border:none}main{padding:30px;max-width:28rem}</style></head>
+<body><main><img src="./icon192.png" width="76" alt=""><h1>Lumos</h1><p role="status">Preparing your offline reader…</p><button hidden onclick="location.reload()">Try again</button></main>
+<script>
+const fail=()=>{document.querySelector('p').textContent='Could not download the complete reader. Check your connection and try again.';document.querySelector('button').hidden=false}
+async function boot(){
+ const reg=await navigator.serviceWorker.register('./sw.js')
+ const worker=reg.installing
+ if(worker)worker.addEventListener('statechange',()=>{if(worker.state==='redundant')fail()})
+ await navigator.serviceWorker.ready
+ if(!navigator.serviceWorker.controller)await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}))
+ location.reload()
+}
+boot().catch(fail)
+setTimeout(fail,90000)
+</script></body></html>

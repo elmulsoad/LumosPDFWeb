@@ -17,10 +17,8 @@ jobs:
           persist-credentials: false
       - name: Stage the public reader
         run: |
-          mkdir public
-          cp -r index.html manifest.webmanifest icon192.png icon512.png app.js storage.js style.css sw.js vendor public/
-          test -s public/vendor/pdf.worker.min.mjs
-          test -s public/vendor/wasm/mupdf-wasm.wasm
+          node pack-pages.cjs
+          node --check public/sw.js
       - uses: actions/upload-pages-artifact@v4
         with:
           path: public
