@@ -649,10 +649,11 @@ function inkPath(m){
  const path=svgNode('path')
  path.setAttribute('stroke',/^#[a-f0-9]{6}$/i.test(m.color)?m.color:'#17212b')
  path.setAttribute('stroke-width',penSizes.includes(m.weight)?m.weight:1.5)
+ if(Number.isFinite(m.inkOpacity))path.setAttribute('stroke-opacity',clamp(m.inkOpacity))
  path.setAttribute('data-id',m.mark);path.markSource=m
  return path
 }
-function trace(path,points,base=paper){path.setAttribute('d',smooth(points,base.width,base.height))}
+function trace(path,points,base=paper){path.setAttribute('d',inkCurve(path.markSource,points,base.width,base.height))}
 function redrawInk(strokes,paper,page){
  strokes.setAttribute('viewBox','0 0 '+paper.width+' '+paper.height)
  const keep=new Set()
@@ -674,7 +675,7 @@ function redrawInk(strokes,paper,page){
  }
 }
 function samplePen(e){
- if(stroke.pencil)return samplePencil(e)
+ if(ipadUI)return samplePencil(e)
  const {bounds,m}=stroke,pts=m.points
  const samples=e.getCoalescedEvents?.()
  for(const t of samples?.length?samples:[e]){
@@ -695,7 +696,7 @@ function cancelPen(){
 async function finishPen(){
  const {m,path}=stroke
  if(frame){cancelAnimationFrame(frame);frame=0}
- if(stroke.pencil)finishPencilPoints(m)
+ if(ipadUI)finishPencilPoints(m)
  trace(path,m.points);stroke=null;$('#reader').classList.remove('writingNow')
  saving.set(m.mark,m)
  
@@ -707,6 +708,7 @@ function beginPen(layer,e){
  if(gesture||!writing||stroke||e.button!==0||!e.isPrimary)return
  e.preventDefault();layer.setPointerCapture(e.pointerId)
  const m={id:current.id,type:'highlight',style:'Pen',mark:uuid(),page,weight:penSize,color:penColor,rect:[0,0,0,0],points:[]}
+ if(ipadUI){m.inkCurve=1;m.inkOpacity=Math.max(5,inkSetting('inkOpacity',100))/100}
  stroke={pencil:ipadUI&&e.pointerType==='pen',m,path:inkPath(m),pointer:e.pointerId,bounds:layer.getBoundingClientRect()}
  strokes.append(stroke.path);$('#reader').classList.add('writingNow');samplePen(e)
 }
@@ -784,6 +786,7 @@ document.addEventListener('keydown',e=>{
  
  if(['+','=','-','0'].includes(key)){e.preventDefault();if(key==='0')$('#zoom').click();else zoomTo(scale+(key==='-'?-.25:.25))}
 })
+function inkCurve(m,points,w,h){return ipadUI&&m?.inkCurve===1?ipadCurve(points,w,h):smooth(points,w,h)}
 function smooth(points,w,h){
  const a=[]
  for(let i=0;i<points.length;i+=2){
@@ -863,7 +866,7 @@ async function exportMarked(asCopy=false){
  out.node.addAnnot(ctx.register(obj));continue
  }
  if(m.style==='Pen'){
- out.drawSvgPath(smooth(m.points,w,h),{...at(0,0),scale:unit,rotate,borderColor:c,borderWidth:m.weight||1.5,borderLineCap:lib.LineCapStyle.Round})
+ out.drawSvgPath(inkCurve(m,m.points,w,h),{borderOpacity:Number.isFinite(m.inkOpacity)?clamp(m.inkOpacity):1,...at(0,0),scale:unit,rotate,borderColor:c,borderWidth:m.weight||1.5,borderLineCap:lib.LineCapStyle.Round})
  continue
  }
  for(const [x,y,a,b] of m.parts||[m.rect]){
@@ -1626,7 +1629,7 @@ function eraseSample(e){
  }
  if(redraw){
  item.changed=true
- item.path.setAttribute('d',item.parts.map(pts=>smooth(pts,slot.base.width,slot.base.height)).join(' '))
+ item.path.setAttribute('d',item.parts.map(pts=>inkCurve(item.m,pts,slot.base.width,slot.base.height)).join(' '))
  }
  }
  rub.last=[x,y]
@@ -2660,7 +2663,71 @@ async function syncCloud(provider,connect=false){
 }
 
 const ipadClient="13578863364-ea38poudrfh5quhfu8colr8tlhstu5g7.apps.googleusercontent.com"
+// Pen is activated only by the toolbar. Pencil contacts follow the selected tool.
+function ipadBrush(){
+ return ['Pen','Pencil','Marker'].includes(localStorage.inkBrush)?localStorage.inkBrush:'Pen'
+}
+function inkSetting(name,initial){
+ const value=Number(localStorage.getItem(name)??initial)
+ return Number.isFinite(value)?Math.max(0,Math.min(100,value)):initial
+}
 function ipadPenOptions(){
+ const selected=ipadBrush(),strip=el('div','')
+ strip.className='brushStrip'
+ const preview=svgNode('svg'),line=svgNode('path')
+ preview.setAttribute('viewBox','0 0 280 38')
+ preview.setAttribute('class','inkPreview')
+ preview.setAttribute('aria-hidden','true')
+ preview.append(line)
+ line.setAttribute('stroke',penColor)
+ line.setAttribute('stroke-linecap','round')
+ line.setAttribute('stroke-width',penSize*1.7)
+ line.setAttribute('fill','none')
+ function redraw(){
+  line.setAttribute('stroke-opacity',Math.max(5,inkSetting('inkOpacity',100))/100)
+  const strength=inkSetting('inkStability',68)/100
+  const samples=[]
+  for(let i=0;i<=130;i++){
+   const x=10+2*i
+   const y=19+Math.sin(i*.154)*11*Math.sin(Math.PI*i/130)+Math.sin(i*1.87)*2.8*(1-strength)
+   samples.push(x,y)
+  }
+  line.setAttribute('d',ipadCurve(samples,10000,10000))
+ }
+ for(const [label,width,opacity,stability] of [['Pen',1.5,100,68],['Pencil',1,66,45],['Marker',5,35,80]]){
+  const b=button(label,()=>{
+   localStorage['brushSettings'+selected]=JSON.stringify([penSize,inkSetting('inkOpacity',100),inkSetting('inkStability',68)])
+   let values
+   try{values=JSON.parse(localStorage.getItem('brushSettings'+label))}catch{}
+   penSize=penSizes.includes(values?.[0])?values[0]:width
+   localStorage.penSize=penSize
+   localStorage.inkBrush=label
+   localStorage.inkOpacity=values?.[1]??opacity
+   localStorage.inkStability=values?.[2]??stability
+   penUI()
+  })
+  const svg=svgNode('svg'),tip=svgNode('path')
+  svg.setAttribute('viewBox','0 0 40 32')
+  svg.setAttribute('aria-hidden','true')
+  tip.setAttribute('d',label==='Pen'?'M12 32V17L17 8H23L28 17V32ZM18 8L20 2L22 8M12 19H28':label==='Pencil'?'M13 32V15L20 2L27 15V32M13 15H27M17 15V32M23 15V32M18 7H22':'M10 32V18L13 14V8L27 3V14L30 18V32M13 14H27M10 21H30')
+  tip.setAttribute('fill','none');tip.setAttribute('stroke','currentColor')
+  tip.setAttribute('stroke-width','1.6');tip.setAttribute('stroke-linejoin','round')
+  svg.append(tip)
+  const band=svgNode('rect')
+  for(const [k,v] of Object.entries({x:label==='Marker'?10:13,y:24,width:label==='Marker'?20:14,height:6,fill:penColor}))band.setAttribute(k,v)
+  svg.append(band);b.prepend(svg);b.setAttribute('aria-pressed',String(selected===label))
+  strip.append(b)
+ }
+ penPanel.prepend(strip,preview)
+ for(const [key,title,initial,min] of [['inkOpacity','Opacity',100,5],['inkStability','Smoothing',68,0]]){
+  const row=el('label',title),slider=el('input',''),value=el('output','')
+  slider.type='range';slider.min=min;slider.max=100;slider.value=inkSetting(key,initial)
+  slider.ariaLabel=title
+  value.textContent=slider.value+'%'
+  slider.oninput=()=>{localStorage[key]=slider.value;value.textContent=slider.value+'%';redraw()}
+  row.append(slider,value);penPanel.append(row)
+ }
+ redraw()
  for(const [key,label] of [['fingerInk','Draw with finger'],['pencilPressure','Pencil pressure · per stroke']]){
   const row=el('label',''),input=el('input','')
   input.type='checkbox';input.checked=localStorage[key]==='on'
@@ -2668,24 +2735,23 @@ function ipadPenOptions(){
   row.append(input,document.createTextNode(label));penPanel.append(row)
  }
 }
-// Capture the first Pencil contact before a text span or an old annotation can take it.
-document.addEventListener('pointerdown',e=>{
- if(e.pointerType!=='pen'||!current||stroke||gesture||e.button!==0||!e.isPrimary)return
- const slot=e.target.closest('.sheet')
- if(!slot?.ready||!scroller.contains(slot)||eraseMode||commentMode||typingMode||editor||marker||textTool||picking)return
- if(e.target.closest('button,input,textarea,.commentPin,[contenteditable=true]'))return
- focusSlot(slot)
- if(!writing)setWriting(true)
- penPanel.hidden=true
- e.preventDefault();e.stopImmediatePropagation()
- beginPen(slot.overlay,e)
-},true)
 
-// Smooth position in screen coordinates. Suppress small, slow jitter while letting fast turns through.
+// Use the same midpoint spline while writing, after pen-up, and when exporting.
+function ipadCurve(pts,w,h,state={}){
+ if(pts.length<2)return ''
+ const X=i=>Math.round(pts[i]*w/10)/1000,Y=i=>Math.round(pts[i+1]*h/10)/1000
+ state.d??='M '+X(0)+' '+Y(0)
+ state.cursor??=2
+ for(;state.cursor<pts.length;state.cursor+=2){
+  const i=state.cursor
+  state.d+=' Q '+X(i-2)+' '+Y(i-2)+' '+(X(i-2)+X(i))/2+' '+(Y(i-2)+Y(i))/2
+ }
+ return state.d+(pts.length===2?' l 0.01 0':' L '+X(pts.length-2)+' '+Y(pts.length-2))
+}
 function samplePencil(e){
  const s=stroke,{m,bounds:b}=s,pts=m.points
  s.usePressure??=localStorage.pencilPressure==='on'
- s.latest=e
+ s.stability??=inkSetting('inkStability',68)/100
  const events=e.getCoalescedEvents?.()||[]
  for(let i=0;i<=events.length;i++){
   const t=events[i]||e
@@ -2696,37 +2762,35 @@ function samplePencil(e){
    m.weight=penSizes.reduce((a,b)=>Math.abs(b-target)<Math.abs(a-target)?b:a)
    s.path.setAttribute('stroke-width',m.weight)
   }
-  const last=s.raw
-  if(last&&last.x===x&&last.y===y&&e.type!=='pointerup')continue
-  const dt=last?Math.min(32,Math.max(1,t.timeStamp-last.time)):1
-  const speed=last?Math.hypot(x-last.x,y-last.y)/dt:0
+  const last=s.raw,end=i===events.length&&e.type==='pointerup'
+  if(last&&last.x===x&&last.y===y&&!end)continue
+  const dt=last?Math.min(40,Math.max(1,t.timeStamp-last.time)):1
   s.raw={x,y,time:t.timeStamp}
-  const alpha=!last||e.type==='pointerup'?1:1-Math.exp(-dt*(.12+Math.min(1,speed)*.65))
+  // Low-pass velocity independently of position to avoid chasing slow hand tremor.
+  const v=1-Math.exp(-dt/24)
+  s.vx=(s.vx||0)*(1-v)+(last?(x-last.x)/dt*v:0)
+  s.vy=(s.vy||0)*(1-v)+(last?(y-last.y)/dt*v:0)
+  const speed=Math.hypot(s.vx,s.vy)
+  const tau=s.stability*(21/(1+speed*6)+1.5)
+  const alpha=!last||end||!tau?1:1-Math.exp(-dt/tau)
   s.fx=last?s.fx+(x-s.fx)*alpha:x
   s.fy=last?s.fy+(y-s.fy)*alpha:y
-  const u=Math.round(10000*clamp(s.fx/b.width)),v=Math.round(10000*clamp(s.fy/b.height))
-  if(pts.at(-2)===u&&pts.at(-1)===v)continue
-  pts.push(u,v)
+  const u=Math.round(10000*clamp(s.fx/b.width)),w=Math.round(10000*clamp(s.fy/b.height))
+  if(pts.at(-2)===u&&pts.at(-1)===w)continue
+  if(!end&&pts.length&&Math.hypot((u-pts.at(-2))*b.width,(w-pts.at(-1))*b.height)<10000*(.28+s.stability*1.35))continue
+  pts.push(u,w)
  }
  if(!frame)frame=requestAnimationFrame(()=>{
   frame=0
   if(stroke!==s)return
-  // Keep the stable part of the curve and update only its leading edge.
-  const X=i=>pts[i]*paper.width/10000,Y=i=>pts[i+1]*paper.height/10000
-  s.d??='M '+X(0)+' '+Y(0)
-  s.cursor??=2
-  for(;s.cursor<pts.length;s.cursor+=2){
-   const i=s.cursor
-   s.d+=' Q '+X(i-2)+' '+Y(i-2)+' '+(X(i-2)+X(i))/2+' '+(Y(i-2)+Y(i))/2
+  let path=ipadCurve(pts,paper.width,paper.height,s)
+  // Extend the preview by a few pixels only. The prediction never enters the saved stroke.
+  const speed=Math.hypot(s.vx,s.vy)
+  if(speed>.07){
+   const lead=Math.min(5,3/speed)
+   path+=' L '+clamp((s.fx+s.vx*lead)/b.width)*paper.width+' '+clamp((s.fy+s.vy*lead)/b.height)*paper.height
   }
-  let tail=' L '+X(pts.length-2)+' '+Y(pts.length-2)
-  const prediction=s.latest.getPredictedEvents?.()?.[0]
-  if(prediction){
-   const dx=prediction.clientX-b.left-s.fx,dy=prediction.clientY-b.top-s.fy
-   const gain=Math.min(1,4/(Math.hypot(dx,dy)||1))
-   tail+=' L '+clamp((s.fx+dx*gain)/b.width)*paper.width+' '+clamp((s.fy+dy*gain)/b.height)*paper.height
-  }
-  s.path.setAttribute('d',s.d+tail)
+  s.path.setAttribute('d',path)
  })
 }
 function finishPencilPoints(m){
@@ -2790,7 +2854,7 @@ async function prepareOffline(){
    if(worker.state==='redundant'&&!registration.active)offlineLabel.textContent='Offline setup failed · reload online'
   })
   await navigator.serviceWorker.ready
-  offlineLabel.textContent='Ready offline · 1.2'
+  offlineLabel.textContent='Ready offline · 1.3'
   navigator.storage?.persist?.().catch(()=>{})
  }catch{offlineLabel.textContent='Offline setup unavailable · use HTTPS'}
 }

@@ -606,3 +606,12 @@ html[data-ipad] #reader #bar{bottom:max(12px,env(safe-area-inset-bottom))}
 }
 
 html[data-ipad]:not(.dark) #reader #penPanel{background:rgba(249,251,253,.97);color:#182f2b;font-family:system-ui;max-height:calc(100dvh - 130px);overflow:auto}
+
+html[data-ipad] #reader #penPanel{width:324px;max-height:calc(100dvh - 135px);overflow-y:auto;overscroll-behavior:contain;border-radius:22px}
+[data-ipad] #penPanel .brushStrip{display:flex;gap:5px;padding:4px;border-radius:17px;background:#829eaf1a}
+[data-ipad] #penPanel .brushStrip button{display:grid;justify-items:center;flex:1;gap:2px;padding:4px 0;border-radius:13px;font:500 13px system-ui;background:transparent;color:inherit}
+[data-ipad] #penPanel .brushStrip button[aria-pressed=true]{background:#fff;color:#096756;box-shadow:0 1px 5px #18395826}
+[data-ipad] #penPanel .brushStrip svg{height:32px;width:40px}
+[data-ipad] #penPanel .inkPreview{display:block;width:100%;height:38px;border-radius:10px;background:#d2dce635}
+html[data-ipad] #reader #penPanel input[type=range]{flex:1;min-width:75px;height:32px;padding:0;touch-action:none}
+[data-ipad] #penPanel output{min-width:39px;text-align:right;font-variant-numeric:tabular-nums}
