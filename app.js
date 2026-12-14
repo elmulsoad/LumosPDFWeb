@@ -16,7 +16,7 @@
 //# sourceMappingURL=pdf-lib.min.js.map
 
 import * as pdf from './vendor/pdf.min.mjs'
-pdf.GlobalWorkerOptions.workerSrc='./vendor/pdf.worker.min.mjs'
+pdf.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href
 const $=s=>document.querySelector(s), books=new Map(),lists=new Map(),uuid=()=>crypto.randomUUID()
 let task,seq=0,active='',current,doc,page=1,scale=1,marker=false,renderId=0,timer,poll,loading=false
 const el=(tag,text,fn)=>{const n=document.createElement(tag);n.textContent=text;if(fn)n.onclick=fn;return n}

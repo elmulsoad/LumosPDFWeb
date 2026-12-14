@@ -8,6 +8,9 @@ manifest.start_url='./index.html'
 put('manifest.webmanifest',JSON.stringify(manifest))
 for(const icon of ['icon192.png','icon512.png'])put(icon,fs.readFileSync(icon))
 const assets=JSON.parse(read('sw.js').match(/^const assets=(\[.*?\])\.map/m)[1])
+// Safari may request a dedicated worker directly from the network.
+fs.mkdirSync('public/vendor',{recursive:true})
+fs.copyFileSync('vendor/pdf.worker.min.mjs','public/vendor/pdf.worker.min.mjs')
 const buffers=[],table=[]
 let offset=0
 for(const path of assets){
