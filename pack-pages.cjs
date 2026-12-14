@@ -11,10 +11,20 @@ const assets=JSON.parse(read('sw.js').match(/^const assets=(\[.*?\])\.map/m)[1])
 // Safari may request a dedicated worker directly from the network.
 fs.mkdirSync('public/vendor',{recursive:true})
 fs.copyFileSync('vendor/pdf.worker.min.mjs','public/vendor/pdf.worker.min.mjs')
+// Safari can reject both Worker construction and a later dynamic module import.
+ // Keep PDF.js's normal background path, but embed the matching fallback in the reader.
+const worker=read('vendor/pdf.worker.min.mjs').trimEnd()
+const suffix='globalThis.pdfjsWorker={WorkerMessageHandler};export{WorkerMessageHandler};'
+if(!worker.endsWith(suffix)||!read('vendor/pdf.min.mjs').includes('static get _setupFakeWorkerGlobal'))throw Error('Review PDF.js fallback for this version')
+const fallback='\nfunction localPdfHandler(){\n'+worker.slice(0,-suffix.length)+'\nreturn WorkerMessageHandler;\n}\n'
+const install="let localPdfPromise; Object.defineProperty(pdf.PDFWorker,'_setupFakeWorkerGlobal',{get(){return localPdfPromise??=Promise.resolve().then(localPdfHandler)}})\n"
+const app=read('app.js').trimEnd()
+if(!app.endsWith('start()'))throw Error('Reader startup changed')
+const bundled=Buffer.from(app.slice(0,-7)+fallback+install+'start()\n')
 const buffers=[],table=[]
 let offset=0
 for(const path of assets){
- const data=fs.readFileSync(path==='manifest.webmanifest'?'public/'+path:path)
+ const data=path==='app.js'?bundled:fs.readFileSync(path==='manifest.webmanifest'?'public/'+path:path)
  const ext=path.split('.').pop()
  const type=({html:'text/html; charset=utf-8',js:'text/javascript',mjs:'text/javascript',wasm:'application/wasm',png:'image/png',css:'text/css',webmanifest:'application/manifest+json'})[ext]||'application/octet-stream'
  table.push([path,offset,offset+data.length,type])

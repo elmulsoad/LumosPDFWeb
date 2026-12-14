@@ -674,16 +674,10 @@ function redrawInk(strokes,paper,page){
  }
 }
 function samplePen(e){
+ if(stroke.pencil)return samplePencil(e)
  const {bounds,m}=stroke,pts=m.points
  const samples=e.getCoalescedEvents?.()
  for(const t of samples?.length?samples:[e]){
- if(stroke.pencil&&t.pressure>0&&localStorage.pencilPressure==='on'){
-  // Keep one width per stroke for compatibility with the native annotation format.
-  stroke.pressure=stroke.pressure===undefined?t.pressure:Math.max(stroke.pressure,t.pressure)
-  const target=penSize*(.55+stroke.pressure)
-  m.weight=penSizes.reduce((a,b)=>Math.abs(b-target)<Math.abs(a-target)?b:a)
-  stroke.path.setAttribute('stroke-width',m.weight)
- }
  const x=Math.round(10000*clamp((t.clientX-bounds.left)/bounds.width)),y=Math.round(10000*clamp((t.clientY-bounds.top)/bounds.height))
  if(pts.at(-2)===x&&pts.at(-1)===y)continue
  pts.push(x,y)
@@ -700,6 +694,8 @@ function cancelPen(){
 }
 async function finishPen(){
  const {m,path}=stroke
+ if(frame){cancelAnimationFrame(frame);frame=0}
+ if(stroke.pencil)finishPencilPoints(m)
  trace(path,m.points);stroke=null;$('#reader').classList.remove('writingNow')
  saving.set(m.mark,m)
  
@@ -707,14 +703,15 @@ async function finishPen(){
  catch(e){path.remove();toast('Stroke could not be saved. '+e.message)}
  finally{saving.delete(m.mark)}
 }
-function bindPen(layer){
-layer.addEventListener('pointerdown',e=>{
+function beginPen(layer,e){
  if(gesture||!writing||stroke||e.button!==0||!e.isPrimary)return
  e.preventDefault();layer.setPointerCapture(e.pointerId)
  const m={id:current.id,type:'highlight',style:'Pen',mark:uuid(),page,weight:penSize,color:penColor,rect:[0,0,0,0],points:[]}
  stroke={pencil:ipadUI&&e.pointerType==='pen',m,path:inkPath(m),pointer:e.pointerId,bounds:layer.getBoundingClientRect()}
  strokes.append(stroke.path);$('#reader').classList.add('writingNow');samplePen(e)
-})
+}
+function bindPen(layer){
+layer.addEventListener('pointerdown',e=>beginPen(layer,e))
 layer.addEventListener('pointermove',e=>{if(stroke?.pointer===e.pointerId)samplePen(e)})
 layer.addEventListener('pointerup',e=>{if(stroke?.pointer===e.pointerId){samplePen(e);finishPen()}})
 layer.addEventListener('lostpointercapture',e=>{if(stroke?.pointer===e.pointerId)cancelPen()})
@@ -839,7 +836,9 @@ async function exportMarked(asCopy=false){
  exporting=true
  const book=current
  try{
- await pendingEdit;await sync();const source=opened.get(book.id).doc
+ await pendingEdit;await sync();const tab=opened.get(book.id)
+ if(ipadUI)await applyNative(tab,false)
+ const source=tab.doc
  const lib=PDFLib,pdfOut=await lib.PDFDocument.load(await source.getData()),ctx=pdfOut.context
  const byPage=new Map()
  for(const m of book.marks.values()){
@@ -1070,7 +1069,7 @@ function pinchInfo(t){
  return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
 }
 scroller.addEventListener('touchstart',e=>{
- if(ipadUI&&stroke?.pencil){e.preventDefault();return}
+ if(ipadUI&&(stroke?.pencil||Array.from(e.changedTouches).some(t=>t.touchType==='stylus'&&writing))){e.preventDefault();return}
  manualUntil=0
  if(e.touches.length!==2||!activeSlot)return
  e.preventDefault();resetEdit();cancelPen();drag=null;overlay()
@@ -1186,13 +1185,17 @@ async function openBook(b){
  try{
  let t=opened.get(b.id)
  if(!t){
- const job=pdf.getDocument(options(await api('pdf?id='+b.id)))
+ const bytes=ipadUI?await ipadBookBytes(b):await api('pdf?id='+b.id)
+ const job=pdf.getDocument(options(bytes))
  let source
  try{source=await job.promise}catch(err){job.destroy();throw err}
- t={book:b,original:source,stamp:'[]',doc:source,task:job,page:Math.min(b.page,source.numPages),scale:1,fitPage:false,find:newFind()}
+ t={book:b,original:source,stamp:'[]',doc:source,task:job,page:Math.max(1,Math.min(Number.isInteger(b.page)?b.page:1,source.numPages)),scale:1,fitPage:false,find:newFind()}
  opened.set(b.id,t)
  }
- await applyNative(t,false)
+ try{await applyNative(t,false)}catch(err){
+ if(!ipadUI)throw err
+ toast('Showing the original PDF. Synced text edits could not load: '+err.message)
+}
  parkBook()
  current=b;doc=t.doc;task=t.task;page=t.page;scale=t.scale;fitPage=t.fitPage
  $('#name').textContent=b.title;$('#pages').textContent='/ '+doc.numPages;$('#page').max=doc.numPages
@@ -2613,14 +2616,18 @@ async function reconcile(folder){
  if(newer(e,known.get(entity(e))))known.set(entity(e),e)
  }
  }
+ const cached=typeof ipadUI!=='undefined'&&ipadUI?new Set(await nativeCall('pdfKeys')):null
  for(const [key,e] of known){
  if(e.type!=='book')continue
  const file=e.id+'.pdf'
- if(!snapshot.has(key)){
+ const missing=cached&&snapshot.has(key)&&!cached.has(e.id)
+ if(!snapshot.has(key)||missing){
+ if(!folder.files.has(file))throw Error('PDF missing from the cloud folder: '+e.title)
  const bytes=new Uint8Array(await (await folder.get(file)).arrayBuffer())
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
  if(hash!==e.id)throw Error('Cloud PDF checksum failed')
- await localApi('pdf?title='+encodeURIComponent(e.title),bytes)
+ if(missing)await window.lumos.put(bytes,e.title,true)
+ else await localApi('pdf?title='+encodeURIComponent(e.title),bytes)
  }else if(!folder.files.has(file))await folder.put(file,await nativeCall('pdf',e.id),'application/pdf')
  }
  const currentLocal=await local(),changes=[]
@@ -2629,7 +2636,8 @@ async function reconcile(folder){
  if(e.type!=='list'&&!currentLocal.has(e.id+'/book'))throw Error('Missing book in cloud library')
  changes.push(e);currentLocal.set(key,e)
  }
- if(changes.length){await nativeCall('add',changes);await sync()}
+ if(changes.length)await nativeCall('add',changes)
+ if(changes.length||currentLocal.size!==snapshot.size)await sync()
  const body=JSON.stringify([...currentLocal.values()])
  const digest=String(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body))))
  if(!folder.files.has(name)||digest!==cloudPrefs.lastDigest){
@@ -2660,11 +2668,86 @@ function ipadPenOptions(){
   row.append(input,document.createTextNode(label));penPanel.append(row)
  }
 }
+// Capture the first Pencil contact before a text span or an old annotation can take it.
+document.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='pen'||!current||stroke||gesture||e.button!==0||!e.isPrimary)return
+ const slot=e.target.closest('.sheet')
+ if(!slot?.ready||!scroller.contains(slot)||eraseMode||commentMode||typingMode||editor||marker||textTool||picking)return
+ if(e.target.closest('button,input,textarea,.commentPin,[contenteditable=true]'))return
+ focusSlot(slot)
+ if(!writing)setWriting(true)
+ penPanel.hidden=true
+ e.preventDefault();e.stopImmediatePropagation()
+ beginPen(slot.overlay,e)
+},true)
+
+// Smooth position in screen coordinates. Suppress small, slow jitter while letting fast turns through.
+function samplePencil(e){
+ const s=stroke,{m,bounds:b}=s,pts=m.points
+ s.usePressure??=localStorage.pencilPressure==='on'
+ s.latest=e
+ const events=e.getCoalescedEvents?.()||[]
+ for(let i=0;i<=events.length;i++){
+  const t=events[i]||e
+  const x=t.clientX-b.left,y=t.clientY-b.top
+  if(t.pressure>0&&s.usePressure){
+   s.pressure=Math.max(s.pressure||0,t.pressure)
+   const target=penSize*(.55+s.pressure)
+   m.weight=penSizes.reduce((a,b)=>Math.abs(b-target)<Math.abs(a-target)?b:a)
+   s.path.setAttribute('stroke-width',m.weight)
+  }
+  const last=s.raw
+  if(last&&last.x===x&&last.y===y&&e.type!=='pointerup')continue
+  const dt=last?Math.min(32,Math.max(1,t.timeStamp-last.time)):1
+  const speed=last?Math.hypot(x-last.x,y-last.y)/dt:0
+  s.raw={x,y,time:t.timeStamp}
+  const alpha=!last||e.type==='pointerup'?1:1-Math.exp(-dt*(.12+Math.min(1,speed)*.65))
+  s.fx=last?s.fx+(x-s.fx)*alpha:x
+  s.fy=last?s.fy+(y-s.fy)*alpha:y
+  const u=Math.round(10000*clamp(s.fx/b.width)),v=Math.round(10000*clamp(s.fy/b.height))
+  if(pts.at(-2)===u&&pts.at(-1)===v)continue
+  pts.push(u,v)
+ }
+ if(!frame)frame=requestAnimationFrame(()=>{
+  frame=0
+  if(stroke!==s)return
+  // Keep the stable part of the curve and update only its leading edge.
+  const X=i=>pts[i]*paper.width/10000,Y=i=>pts[i+1]*paper.height/10000
+  s.d??='M '+X(0)+' '+Y(0)
+  s.cursor??=2
+  for(;s.cursor<pts.length;s.cursor+=2){
+   const i=s.cursor
+   s.d+=' Q '+X(i-2)+' '+Y(i-2)+' '+(X(i-2)+X(i))/2+' '+(Y(i-2)+Y(i))/2
+  }
+  let tail=' L '+X(pts.length-2)+' '+Y(pts.length-2)
+  const prediction=s.latest.getPredictedEvents?.()?.[0]
+  if(prediction){
+   const dx=prediction.clientX-b.left-s.fx,dy=prediction.clientY-b.top-s.fy
+   const gain=Math.min(1,4/(Math.hypot(dx,dy)||1))
+   tail+=' L '+clamp((s.fx+dx*gain)/b.width)*paper.width+' '+clamp((s.fy+dy*gain)/b.height)*paper.height
+  }
+  s.path.setAttribute('d',s.d+tail)
+ })
+}
+function finishPencilPoints(m){
+ // Preserve corners and the final endpoint when fitting long handwriting into the shared event format.
+ let p=m.points
+ while(p.length>2800){
+  const next=p.slice(0,2)
+  for(let i=2;i+3<p.length-2;i+=4){
+   const bend=j=>Math.abs((p[j]-p[j-2])*(p[j+3]-p[j+1])-(p[j+1]-p[j-1])*(p[j+2]-p[j]))
+   const j=bend(i)>bend(i+2)?i:i+2
+   next.push(p[j],p[j+1])
+  }
+  next.push(...p.slice(-2));p=next
+ }
+ m.points=p
+}
 // Pointer capture keeps a finger drag on the same surface even across page gaps.
 const fingerPans=new Map()
 document.addEventListener('pointerdown',e=>{
  if(!scroller.contains(e.target)||e.pointerType!=='touch'||!(writing||eraseMode))return
- if(!stroke?.pencil&&localStorage.fingerInk==='on')return
+ if(!stroke?.pencil&&localStorage.fingerInk==='on'&&writing)return
  e.stopImmediatePropagation();e.preventDefault()
  scroller.setPointerCapture(e.pointerId)
  fingerPans.set(e.pointerId,e)
@@ -2707,7 +2790,7 @@ async function prepareOffline(){
    if(worker.state==='redundant'&&!registration.active)offlineLabel.textContent='Offline setup failed · reload online'
   })
   await navigator.serviceWorker.ready
-  offlineLabel.textContent='Ready offline'
+  offlineLabel.textContent='Ready offline · 1.2'
   navigator.storage?.persist?.().catch(()=>{})
  }catch{offlineLabel.textContent='Offline setup unavailable · use HTTPS'}
 }
@@ -2787,5 +2870,19 @@ setInterval(ipadSync,90000)
 window.addEventListener('online',ipadSync)
 document.addEventListener('visibilitychange',ipadSync)
 ipadSync()
+
+async function ipadBookBytes(book){
+ let data
+ try{data=await api('pdf?id='+book.id)}catch(e){if(!hasDrive()||!navigator.onLine)throw e}
+ if(data?.byteLength)return data
+ const folder=await cloudFolder('google',driveSession.token)
+ const file=book.id+'.pdf'
+ if(!folder.files.has(file))throw Error('This PDF is missing from the linked Drive folder.')
+ const bytes=new Uint8Array(await (await folder.get(file)).arrayBuffer())
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('')
+ if(hash!==book.id)throw Error('Incomplete Drive download. Sync again.')
+ await window.lumos.put(bytes,book.title,true)
+ return bytes.buffer
+}
 
 start()

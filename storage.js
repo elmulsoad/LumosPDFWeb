@@ -23,13 +23,13 @@ window.lumos=(()=>{
   })
  }
  const row=e=>({payload:JSON.stringify(e)})
- async function put(bytes,title){
+ async function put(bytes,title,replace=false){
   const digest=await crypto.subtle.digest('SHA-256',bytes)
   const id=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
   await transact(['pdf','events'],'readwrite',(files,events)=>{
    const check=files.getKey(id)
    check.onsuccess=()=>{
-    if(check.result)return
+    if(check.result){if(replace)files.put(bytes,id);return}
     files.add(bytes,id)
     events.add(row({type:'book',id,title}))
    }
@@ -39,7 +39,12 @@ window.lumos=(()=>{
  return {put,async call(op,arg){
   switch(op){
    case 'put':return put(arg.bytes,arg.title)
-   case 'pdf':return transact(['pdf'],'readonly',s=>s.get(arg))
+   case 'pdfKeys':return transact(['pdf'],'readonly',s=>s.getAllKeys())
+   case 'pdf':{
+    const bytes=await transact(['pdf'],'readonly',s=>s.get(arg))
+    if(!bytes?.byteLength)throw Error('This PDF is missing on this iPad. Reconnect Drive and tap Sync now.')
+    return bytes
+   }
    case 'events':return transact(['events'],'readonly',s=>s.getAll(IDBKeyRange.lowerBound(arg,true)))
    case 'add':return transact(['events'],'readwrite',s=>{for(const e of arg)s.add(row(e))})
    case 'save':return this.exportFile(arg)
