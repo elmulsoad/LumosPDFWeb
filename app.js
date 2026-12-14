@@ -446,9 +446,13 @@ function holdPalette(){
 menu.addEventListener('pointerdown',()=>{if(holdUntil)holdPalette()})
 function hideMenu(){clearTimeout(paletteTimer);clearTimeout(fadeTimer);holdUntil=0;menu.style.opacity='';clearPicked();menu.hidden=true;menuColor=null;selected=null;clearTimeout(touchTimer)}
 function readSelection(){
+ if(fingerSelection?.data)return fingerSelection.data
  const s=getSelection(),words=(s.anchorNode?.nodeType===1?s.anchorNode:s.anchorNode?.parentElement)?.closest('.words')||$('#words')
  if(!words||!current||writing||marker||!s.rangeCount||s.isCollapsed||!words.contains(s.anchorNode)||!words.contains(s.focusNode)||!s.toString().trim())return
- const range=s.getRangeAt(0),bounds=words.getBoundingClientRect(),parts=[],chunks=[]
+ return selectionData(words,s.getRangeAt(0))
+}
+function selectionData(words,range){
+ const bounds=words.getBoundingClientRect(),parts=[],chunks=[]
  if(!bounds.width||!bounds.height)return
  const runs=words.querySelectorAll('span[data-run]')
  const first=range.startContainer.parentElement?.closest('[data-run]'),lastNode=range.endContainer.parentElement?.closest('[data-run]')
@@ -473,7 +477,7 @@ function readSelection(){
  else parts.push([x,y,w,h])
  }}
  if(!parts.length)return
- return {id:current.id,page:words.closest('.sheet').num,text:androidUI?chunks.join('').trim():s.toString(),bounds:range.getBoundingClientRect(),parts:parts.map(p=>p.map(v=>+v.toFixed(6)))}
+ return {id:current.id,page:words.closest('.sheet').num,text:androidUI?chunks.join('').trim():range.toString(),bounds:range.getBoundingClientRect(),parts:parts.map(p=>p.map(v=>+v.toFixed(6)))}
 }
 let textTool='',selectionStart=null,touchApply,skipClick=false
 const colorDialog=el('dialog','')
@@ -568,6 +572,7 @@ async function markWith(kind,automatic=null){
  }
  return
  }
+ clearFingerSelection()
  if(data.parts.length>360){toast('Select a shorter passage.');return}
  const e={type:'highlight',id:data.id,page:data.page,rect:data.parts[0],parts:data.parts,style:kind,color:markColor(kind),mark:uuid(),excerpt:data.text.slice(0,100)}
  try{getSelection().removeAllRanges();if(!automatic)setMarker(false);await save(e)}
@@ -577,7 +582,7 @@ function showMenu(data,x,y){
  selected=data;menuColor=null;menu.replaceChildren(colors())
  for(const [kind,title,id] of [['Highlight','Highlight','marker'],['Underline','Underline','underline'],['Strike','Strikethrough','strike']]){
  const b=button(title,()=>markWith(kind));b.prepend(icon(id));menu.append(b)}
- const copy=button('Copy',async()=>{await navigator.clipboard.writeText(data.text);hideMenu()});copy.prepend(icon('copy'));menu.append(copy)
+ const copy=button('Copy',async()=>{await navigator.clipboard.writeText(data.text);clearFingerSelection();hideMenu()});copy.prepend(icon('copy'));menu.append(copy)
  menu.hidden=false
  menu.style.left=Math.max(6,Math.min(x,innerWidth-menu.offsetWidth-6))+'px'
  menu.style.top=Math.max(6,Math.min(y+menu.offsetHeight+10<innerHeight?y+6:data.bounds.top-menu.offsetHeight-8,innerHeight-menu.offsetHeight-6))+'px'
@@ -597,7 +602,7 @@ document.addEventListener('pointerdown',e=>{
  lastPointer=e.pointerType;hideMenu()
 },true)
 document.addEventListener('selectionchange',()=>{
- if(lastPointer!=='touch'||!current||marker||holdUntil>performance.now())return
+ if(fingerSelection||lastPointer!=='touch'||!current||marker||holdUntil>performance.now())return
  clearTimeout(touchTimer)
  if(textTool){clearTimeout(touchApply);touchApply=setTimeout(applyTextTool,androidUI?1100:650);return}
  touchTimer=setTimeout(()=>{
@@ -1071,6 +1076,7 @@ const scroller=$('#scroll')
 let continuous=localStorage.pagesMode!=='single',observer,slots=[],activeSlot,scrollTimer,zoomTimer,scrollFrame,gesture,manualUntil=0
 const visibleSlots=new Set()
 function disposePages(){
+ clearFingerSelection()
  stopZoomTween();cancelAnimationFrame(pinchFrame);pinchFrame=0;pinchTarget=null
  finishComment()
  if(editor)finishTyping()
@@ -1165,6 +1171,7 @@ async function loadSlot(slot){
  return slot.promise
 }
 function unloadSlot(slot){
+ if(fingerSelection?.slot===slot)return
  if(slot===editor?.slot||slot===activeSlot||!slot.promise)return
  if(editor?.slot===slot)finishTyping()
  slot.gen++;slot.job?.cancel();slot.promise=null;slot.ready=false;slot.replaceChildren()
@@ -1193,7 +1200,7 @@ async function render(anchor){
  focusSlot(target,false);manualUntil=performance.now()+220
  if(anchor){
  const s=slots[continuous?anchor.n-1:0]||target
- scroller.scrollTo(s.offsetLeft+anchor.fx*s.px-anchor.x,s.offsetTop+anchor.fy*s.offsetHeight-anchor.y)
+ scroller.scrollTo(s.offsetLeft+anchor.fx*s.px-(anchor.centered?scroller.clientWidth/2:anchor.x),s.offsetTop+anchor.fy*s.offsetHeight-anchor.y)
  }else scroller.scrollTo(0,target.offsetTop-(fullState?0:androidUI?5:14))
  observer=new IntersectionObserver(entries=>{
  for(const e of entries)if(e.target.isConnected){
@@ -1259,7 +1266,7 @@ scroller.addEventListener('wheel',e=>{
 let pinchFrame=0,pinchTarget
 function refreshZoom(){
  for(const s of visibleSlots){
-  if(!s.ready||s.oldScale===scale||!s.isConnected)continue
+  if(fingerSelection?.slot===s||!s.ready||s.oldScale===scale||!s.isConnected)continue
   if(!getSelection().isCollapsed&&s.words.contains(getSelection().anchorNode))continue
   s.promise=null;s.job?.cancel();loadSlot(s)
  }
@@ -1336,7 +1343,8 @@ function wheelZoom(e,anchor){
 }
 const scrollRails=['vertical','horizontal'].map((dir,index)=>{
  const track=el('div',''),thumb=el('span','')
- track.id=dir+'Scroll';track.className='scrollRail';track.tabIndex=0
+ if(androidUI&&!wideTabs)track.classList.add('phoneRail')
+ track.id=dir+'Scroll';track.classList.add('scrollRail');track.tabIndex=0
  track.setAttribute('role','scrollbar');track.setAttribute('aria-controls','scroll')
  track.setAttribute('aria-orientation',dir);track.ariaLabel=dir+' scrolling'
  track.append(thumb);desk.append(track)
@@ -1357,10 +1365,15 @@ const scrollRails=['vertical','horizontal'].map((dir,index)=>{
  track.onpointerdown=e=>{
   if(e.button!==0||!max)return
   e.preventDefault();track.setPointerCapture(e.pointerId)
+  track.classList.add('dragging')
   const origin=track.getBoundingClientRect()[index?'left':'top']
   const grab=e.target===thumb?e[axis]-origin-offset:(track[client]-length)/2
   track.onpointermove=t=>{if(track.hasPointerCapture(t.pointerId)){manualUntil=0;scroller[prop]=max*clamp((t[axis]-origin-grab)/length);draw()}}
   track.onpointermove(e)
+ }
+ track.onlostpointercapture=track.onpointercancel=track.onpointerup=()=>{
+  track.classList.remove('dragging')
+  track.onpointermove=null
  }
  track.onkeydown=e=>{
   const d={ArrowLeft:-50,ArrowRight:50,ArrowUp:-50,ArrowDown:50,Home:-max,End:max,PageUp:-scroller[client],PageDown:scroller[client]}[e.key]
@@ -1639,15 +1652,20 @@ function displayAnchor(){
  const s=scroller.getBoundingClientRect(),b=activeSlot.getBoundingClientRect()
  return {n:page,x:0,y:0,fx:(s.left-b.left)/b.width,fy:(s.top-b.top)/b.height}
 }
+function screenAnchor(){
+ if(!activeSlot)return
+ const a=displayAnchor(),b=activeSlot.getBoundingClientRect()
+ return {...a,fx:clamp(a.fx+scroller.clientWidth/(2*b.width)),fy:Math.max(0,a.fy),centered:true}
+}
 function reflowDisplay(){
  cancelAnimationFrame(resizeFrame)
  resizeFrame=requestAnimationFrame(()=>{
  if(!doc)return
  if(fullState){
  const state=fullState
- const anchor=state.entering?state.anchor:displayAnchor()
- state.entering=false
- render({n:page,fx:0,fy:Math.max(0,anchor?.fy||0),x:0,y:0})
+ state.width=scroller.clientWidth
+ state.lastView??=screenAnchor()
+ render(state.lastView)
  }else render(restoreAnchor||displayAnchor())
  })
 }
@@ -1655,30 +1673,39 @@ async function enterDisplay(){
  if((androidUI&&!desktopUI)||!current||fullState)return
  if(dialog.open)close()
  clearTimeout(restoreTimer);restoreAnchor=null
- if(eraseMode)setMarker(false);const state={scale,fitPage,anchor:displayAnchor(),entering:true}
+ if(eraseMode)setMarker(false);stopZoomTween();clearTimeout(zoomTimer)
+ const state={scale,fitPage,lastView:screenAnchor()}
  fullState=state
  desk.append(menu);refreshQuickTools()
  modeUI('');hideMenu();zoomPanel.hidden=true;penPanel.hidden=true
  readerRoot.classList.add('immersive')
- scale=1;fitPage=false
+ fitPage=false
  try{
  if(document.fullscreenEnabled)await readerRoot.requestFullscreen({navigationUI:'hide'})
  }catch(err){
  if(fullState===state)toast('Browser full screen unavailable. Using the full window.')
  }
- if(fullState===state)reflowDisplay()
+ if(fullState===state){
+ reflowDisplay()
+
+ }
 }
 function normalDisplay(){
  if(!fullState)return
  const state=fullState
  closeDrawingMenu();hideMenu();document.body.append(menu);if(colorDialog.open)colorDialog.close()
- restoreAnchor=state.anchor?.n===page?state.anchor:displayAnchor()
+ stopZoomTween();clearTimeout(zoomTimer)
+ restoreAnchor=state.exitAnchor||state.lastView||screenAnchor()
  fullState=null;scale=state.scale;fitPage=state.fitPage
  readerRoot.classList.remove('immersive')
  reflowDisplay()
  restoreTimer=setTimeout(()=>{restoreAnchor=null},450)
 }
+scroller.addEventListener('scroll',()=>{
+ if(fullState&&document.fullscreenElement===readerRoot&&activeSlot?.isConnected&&scroller.clientWidth===fullState.width)fullState.lastView=screenAnchor()
+})
 async function exitDisplay(){
+ if(fullState)fullState.exitAnchor=screenAnchor()
  if(document.fullscreenElement===readerRoot)await document.exitFullscreen()
  normalDisplay()
 }
@@ -2600,6 +2627,175 @@ function setupPhone(){
 }
 if(androidUI)setupPhone()
 
+// Keep touch endpoints in the PDF text runs. Native WebView selection can
+// jump between absolutely positioned spans when the page is panned.
+let fingerSelection=null
+function clearFingerSelection(){
+ if(!fingerSelection)return
+ fingerSelection.layer.remove()
+ fingerSelection=null
+}
+if(androidUI&&!desktopUI&&!ipadUI)installFingerText()
+function installFingerText(){
+ let press,timer,frame,dragging,geometry
+ const segment=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null
+ const words=segment&&new Intl.Segmenter(undefined,{granularity:'word'})
+ function hit(slot,x,y,initial){
+  // Cache geometry per gesture in page-local pixels so scrolling only
+  // needs one fresh layout measurement per animation frame.
+  const pageBox=slot.getBoundingClientRect()
+  x-=pageBox.left;y-=pageBox.top
+  if(!geometry||geometry.width!==pageBox.width||geometry.words!==slot.words){
+   const runs=[]
+   for(const span of slot.words.querySelectorAll('[data-run]')){
+    if(!span.textContent.trim())continue
+    const b=span.getBoundingClientRect()
+    if(!b.width||!b.height)continue
+    runs.push({span,left:b.left-pageBox.left,right:b.right-pageBox.left,top:b.top-pageBox.top,bottom:b.bottom-pageBox.top})
+   }
+   geometry={width:pageBox.width,words:slot.words,runs}
+  }
+  let best=Infinity,run
+  for(const b of geometry.runs){
+   const dx=Math.max(0,b.left-x,x-b.right),dy=Math.max(0,b.top-y,y-b.bottom)
+   if(initial&&(dx>10||dy>6))continue
+   const score=Math.abs(y-(b.top+b.bottom)/2)+dy*5+Math.min(dx,32)*.35+dx*.01
+   if(score<best){best=score;run=b}
+  }
+  if(!run)return
+  const node=run.span.firstChild,text=node.data
+  if(!run.glyphs){
+   const r=document.createRange()
+   let offset=0
+   run.glyphs=[]
+   for(const part of segment?segment.segment(text):text){
+    const end=offset+(segment?part.segment:part).length
+    r.setStart(node,offset);r.setEnd(node,end)
+    const b=r.getBoundingClientRect()
+    run.glyphs.push({start:offset,end,x:(b.left+b.right)/2-pageBox.left,y:(b.top+b.bottom)/2-pageBox.top})
+    offset=end
+   }
+  }
+  let point
+  best=Infinity
+  for(const g of run.glyphs){
+   const d=(x-g.x)**2+(y-g.y)**2
+   if(d<best){best=d;point={node,start:g.start,end:g.end,index:+run.span.dataset.run}}
+  }
+  if(initial&&point){
+   const word=words?.segment(text).containing(point.start)
+   if(word?.isWordLike){point.start=word.index;point.end=word.index+word.segment.length}
+   else if(!words){
+    while(point.start&&!/\s/.test(text[point.start-1]))point.start--
+    while(point.end<text.length&&!/\s/.test(text[point.end]))point.end++
+   }
+  }
+  return point
+ }
+ function paint(fixed,point){
+  const sel=fingerSelection
+  if(!point||!sel)return
+  const reverse=point.index<fixed.index||point.index===fixed.index&&point.start<fixed.start
+  const a=reverse?point:fixed,b=reverse?fixed:point
+  if(sel.a?.node===a.node&&sel.a.start===a.start&&sel.b.node===b.node&&sel.b.end===b.end)return
+  const r=document.createRange()
+  r.setStart(a.node,a.start);r.setEnd(b.node,b.end)
+  const data=selectionData(sel.slot.words,r)
+  if(!data?.text)return
+  Object.assign(sel,{a,b,data})
+  const frag=document.createDocumentFragment()
+  for(const [x,y,w,h] of data.parts){
+   const box=document.createElement('i')
+   Object.assign(box.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'})
+   frag.append(box)
+  }
+  for(const old of sel.layer.querySelectorAll('i'))old.remove()
+  sel.layer.prepend(frag)
+  for(const side of ['start','end']){
+   const first=side==='start',handle=sel.layer.querySelector('[data-endpoint='+side+']')||document.createElement('b')
+   const caret=r.cloneRange();caret.collapse(first)
+   const rect=caret.getBoundingClientRect(),base=sel.slot.getBoundingClientRect()
+   handle.dataset.endpoint=side
+   handle.style.left=(rect.left-base.left)+'px'
+   handle.style.top=((first?rect.top:rect.bottom)-base.top)+'px'
+   if(!handle.isConnected)sel.layer.append(handle)
+  }
+
+ }
+ function update(){
+  frame=0
+  if(!dragging||!fingerSelection)return
+  const {x,y,fixed}=dragging,b=scroller.getBoundingClientRect()
+  const speed=(v,lo,hi)=>Math.max(-12,Math.min(12,Math.min(0,v-lo-22)+Math.max(0,v-hi+22)))*.65
+  const oldX=scroller.scrollLeft,oldY=scroller.scrollTop
+  scroller.scrollBy(speed(x,b.left,b.right),speed(y,b.top,b.bottom))
+  paint(fixed,hit(fingerSelection.slot,x,y,false))
+  if(scroller.scrollLeft!==oldX||scroller.scrollTop!==oldY)frame=requestAnimationFrame(update)
+ }
+ function cancel(){
+  clearTimeout(timer);cancelAnimationFrame(frame);frame=0;press=dragging=geometry=null
+ }
+ document.addEventListener('pointerdown',e=>{
+  if(menu.contains(e.target)||colorDialog.contains(e.target)||e.target.closest('.touchRange'))return
+  cancel();clearFingerSelection()
+  scroller.classList.toggle('fingerText',e.pointerType==='touch')
+ },true)
+ scroller.addEventListener('contextmenu',e=>{
+  if(press||fingerSelection){e.preventDefault();e.stopImmediatePropagation()}
+ },true)
+ scroller.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1){cancel();clearFingerSelection();return}
+  const t=e.touches[0],x=t.clientX,y=t.clientY,side=e.target.dataset.endpoint
+  if(side&&fingerSelection){
+   e.preventDefault()
+   const b=e.target.getBoundingClientRect()
+   const fixed={...(side==='start'?fingerSelection.b:fingerSelection.a)}
+   const offset=side==='start'?fixed.end-1:fixed.start
+   const glyph=segment?.segment(fixed.node.data).containing(offset)
+   fixed.start=glyph?.index??offset
+   fixed.end=fixed.start+(glyph?.segment.length??1)
+   dragging={fixed,dx:b.left+b.width/2-x,dy:b.top+b.height/2-y+(side==='start'?12:-12)}
+   return
+  }
+  const slot=e.target.closest('.sheet')
+  if(!slot?.ready||gesture||writing||marker||eraseMode||typingMode||commentMode||editor||picking||e.target.closest('button,textarea,.typedMark,.commentPin,.strokes path'))return
+  press={x,y}
+  timer=setTimeout(()=>{
+   if(!press||!slot.isConnected||gesture||!slot.ready)return
+   const fixed=hit(slot,x,y,true)
+   if(!fixed)return
+   clearTimeout(touchApply);getSelection().removeAllRanges();hideMenu()
+   const layer=document.createElement('div');layer.className='touchRange';slot.append(layer)
+   fingerSelection={slot,layer}
+   paint(fixed,fixed)
+   if(!fingerSelection.data){clearFingerSelection();return}
+   dragging={fixed,dx:0,dy:0}
+   skipClick=true
+  },380)
+ },{passive:false})
+ scroller.addEventListener('touchmove',e=>{
+  if(e.touches.length!==1)return
+  const t=e.touches[0]
+  if(!dragging){
+   if(press&&Math.hypot(t.clientX-press.x,t.clientY-press.y)>8)cancel()
+   return
+  }
+  e.preventDefault()
+  dragging.x=t.clientX+dragging.dx;dragging.y=t.clientY+dragging.dy
+  if(!frame)frame=requestAnimationFrame(update)
+ },{passive:false})
+ scroller.addEventListener('touchend',e=>{
+  if(!dragging||!fingerSelection){cancel();return}
+  e.preventDefault()
+  if(frame){cancelAnimationFrame(frame);update()}
+  const data=fingerSelection.data,moved=dragging.x!=null
+  cancel()
+  if(textTool&&moved)markWith(textTool,data)
+  else showMenu(data,data.bounds.left,data.bounds.bottom+40)
+ },{passive:false})
+ scroller.addEventListener('touchcancel',()=>{cancel();clearFingerSelection()})
+}
+
 // Tablet and desktop controls share the same commands as the compact Android reader.
 if(androidUI){
 for(const [id,label] of [['comment','Comment'],['type','Text'],['redo','Redo'],['browse','Pages']]){
@@ -3057,7 +3253,9 @@ function cloudPanel(){
  for(const [provider,name] of Object.entries(providers)){
  box.append(button('Connect '+name,run(async()=>{
  if(!confirm('Sync your entire Lumos library with '+name+'? This uploads PDFs and annotations to the account you choose and downloads its Lumos library.'))return
- await syncCloud(provider,true)
+ close()
+ try{await syncCloud(provider,true)}
+ catch(e){toast(e.message);throw e}
  })))
  }
  if(!mobile&&!seq)box.append(button('Import previous Windows library',run(async()=>{if(await nativeCall('import',null))await sync()})))
@@ -3179,12 +3377,13 @@ async function reconcile(folder){
  cloudPrefs.lastDigest=digest
  }
 }
-async function syncCloud(provider,connect=false){
+async function syncCloud(provider,connect=false,onAuthorized){
  if(syncing)return
  syncing=true
  const label=$('#cloudSettings');label.textContent='Syncing…'
  try{
  const token=await nativeCall('auth',{provider,mode:connect?'connect':'refresh'})
+ onAuthorized?.()
  cloudPrefs.provider=provider
  if(connect)delete cloudPrefs.lastDigest
  const folder=await cloudFolder(provider,token)
@@ -3242,7 +3441,7 @@ async function prepareOffline(){
    if(worker.state==='redundant'&&!registration.active)offlineLabel.textContent='Offline setup failed · reload online'
   })
   await navigator.serviceWorker.ready
-  offlineLabel.textContent='Ready offline · 1.5'
+  offlineLabel.textContent='Ready offline · 1.5.3'
   navigator.storage?.persist?.().catch(()=>{})
  }catch{offlineLabel.textContent='Offline setup unavailable · use HTTPS'}
 }
@@ -3305,15 +3504,17 @@ async function signOutWeb(){
 function drivePanel(account=false){
  const heading=account?'Account':'Google Drive'
  const box=modal(heading),linked=!!cloudPrefs.driveUser
- const status=el('p',cloudMessage||cloudPrefs.synced||'')
+ const status=el('p',syncing?'Syncing…':cloudMessage||cloudPrefs.synced||'')
  box.append(el('p',linked?'Linked to '+cloudPrefs.driveName+(cloudPrefs.deviceSync==='off'?' · Cloud PDFs only':' · Device and cloud PDFs'):account?'Sign in to see your Google Drive library. Your device PDFs stay here and will not be uploaded by signing in.':'Optional sync shares your entire Lumos library with a Lumos folder in Google Drive.'))
  box.append(el('p','Offline edits stay on this iPad. Sync runs while Lumos is open and authorized. Reconnect when the session expires.'),status)
  const run=button(hasDrive()?'Sync now':linked?'Reconnect Google Drive':account?'Sign in with Google':'Connect Google Drive',async()=>{
   if(syncing)return
   accountOnly=account
   run.disabled=true;status.textContent='Connecting…'
-  try{await syncCloud('google',!hasDrive())}
-  catch(e){cloudMessage=e.message;if(/401/.test(e.message))driveSession=null}
+  try{await syncCloud('google',!hasDrive(),()=>{
+   if(dialog.open&&run.isConnected)close()
+  })}
+  catch(e){cloudMessage=e.message;if(!dialog.open||!run.isConnected)toast(e.message);if(/401/.test(e.message))driveSession=null}
   if(dialog.open&&$('#heading').textContent===heading)drivePanel(account)
  })
  box.append(run)
