@@ -2635,7 +2635,9 @@ function clearFingerSelection(){
  fingerSelection.layer.remove()
  fingerSelection=null
 }
-if(androidUI&&!desktopUI&&!ipadUI)installFingerText()
+// The installed web app shares its layout with iPad, even on Windows.
+const windowsMouse=desktopUI||(ipadUI&&/^Win/i.test(navigator.userAgentData?.platform||navigator.platform))
+if(windowsMouse||(androidUI&&!ipadUI))installFingerText()
 function installFingerText(){
  let press,timer,frame,dragging,geometry
  const segment=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null
@@ -2654,13 +2656,16 @@ function installFingerText(){
     runs.push({span,left:b.left-pageBox.left,right:b.right-pageBox.left,top:b.top-pageBox.top,bottom:b.bottom-pageBox.top})
    }
    geometry={width:pageBox.width,words:slot.words,runs}
+   if(windowsMouse)geometry.lines=visualLines(runs)
   }
   let best=Infinity,run
   for(const b of geometry.runs){
    const dx=Math.max(0,b.left-x,x-b.right),dy=Math.max(0,b.top-y,y-b.bottom)
    if(initial&&(dx>10||dy>6))continue
    const score=Math.abs(y-(b.top+b.bottom)/2)+dy*5+Math.min(dx,32)*.35+dx*.01
-   if(score<best){best=score;run=b}
+   // A small dead band keeps the cursor on its line near the gap.
+   const adjusted=windowsMouse&&b.line===dragging?.line?score-Math.min(5,(b.bottom-b.top)*.22):score
+   if(adjusted<best){best=adjusted;run=b}
   }
   if(!run)return
   const node=run.span.firstChild,text=node.data
@@ -2672,17 +2677,18 @@ function installFingerText(){
     const end=offset+(segment?part.segment:part).length
     r.setStart(node,offset);r.setEnd(node,end)
     const b=r.getBoundingClientRect()
-    run.glyphs.push({start:offset,end,x:(b.left+b.right)/2-pageBox.left,y:(b.top+b.bottom)/2-pageBox.top})
+    run.glyphs.push({start:offset,end,left:b.left-pageBox.left,right:b.right-pageBox.left,x:(b.left+b.right)/2-pageBox.left,y:(b.top+b.bottom)/2-pageBox.top})
     offset=end
    }
   }
   let point
   best=Infinity
   for(const g of run.glyphs){
-   const d=(x-g.x)**2+(y-g.y)**2
-   if(d<best){best=d;point={node,start:g.start,end:g.end,index:+run.span.dataset.run}}
+   const dx=windowsMouse?Math.max(g.left-x,x-g.right,0):x-g.x
+   const d=dx**2+(y-g.y)**2
+   if(d<best){best=d;point={node,start:g.start,end:g.end,index:+run.span.dataset.run,run}}
   }
-  if(initial&&point){
+  if(initial&&point&&!windowsMouse){
    const word=words?.segment(text).containing(point.start)
    if(word?.isWordLike){point.start=word.index;point.end=word.index+word.segment.length}
    else if(!words){
@@ -2690,17 +2696,19 @@ function installFingerText(){
     while(point.end<text.length&&!/\s/.test(text[point.end]))point.end++
    }
   }
+  if(windowsMouse&&dragging)dragging.line=run.line
   return point
  }
  function paint(fixed,point){
   const sel=fingerSelection
   if(!point||!sel)return
-  const reverse=point.index<fixed.index||point.index===fixed.index&&point.start<fixed.start
+  const order=p=>sel.mouse?p.run.order:p.index
+  const reverse=order(point)<order(fixed)||order(point)===order(fixed)&&point.start<fixed.start
   const a=reverse?point:fixed,b=reverse?fixed:point
   if(sel.a?.node===a.node&&sel.a.start===a.start&&sel.b.node===b.node&&sel.b.end===b.end)return
   const r=document.createRange()
   r.setStart(a.node,a.start);r.setEnd(b.node,b.end)
-  const data=selectionData(sel.slot.words,r)
+  const data=sel.mouse?visualSelection(sel.slot,a,b,geometry.lines):selectionData(sel.slot.words,r)
   if(!data?.text)return
   Object.assign(sel,{a,b,data})
   const frag=document.createDocumentFragment()
@@ -2711,6 +2719,7 @@ function installFingerText(){
   }
   for(const old of sel.layer.querySelectorAll('i'))old.remove()
   sel.layer.prepend(frag)
+  if(sel.mouse)return
   for(const side of ['start','end']){
    const first=side==='start',handle=sel.layer.querySelector('[data-endpoint='+side+']')||document.createElement('b')
    const caret=r.cloneRange();caret.collapse(first)
@@ -2735,6 +2744,7 @@ function installFingerText(){
  function cancel(){
   clearTimeout(timer);cancelAnimationFrame(frame);frame=0;press=dragging=geometry=null
  }
+ if(windowsMouse){installMouseText();return}
  document.addEventListener('pointerdown',e=>{
   if(menu.contains(e.target)||colorDialog.contains(e.target)||e.target.closest('.touchRange'))return
   cancel();clearFingerSelection()
@@ -2794,6 +2804,123 @@ function installFingerText(){
   else showMenu(data,data.bounds.left,data.bounds.bottom+40)
  },{passive:false})
  scroller.addEventListener('touchcancel',()=>{cancel();clearFingerSelection()})
+
+ function installMouseText(){
+  document.addEventListener('pointerdown',e=>{
+   if(e.button!==0||menu.contains(e.target)||colorDialog.contains(e.target))return
+   if(e.target.closest('#marker,#underline,#strike,#quickHighlight'))return
+   cancel();clearFingerSelection()
+  },true)
+  scroller.addEventListener('pointerdown',e=>{
+   const slot=e.target.closest('.sheet')
+   if(e.pointerType!=='mouse'||e.button!==0||!slot?.ready||e.defaultPrevented||e.shiftKey||
+    writing||marker||eraseMode||typingMode||commentMode||editor||picking||moving||
+    e.target.closest('.commentPin,.typedMark,.strokes path,button,textarea'))return
+   const fixed=hit(slot,e.clientX,e.clientY,true)
+   if(!fixed){geometry=null;return}
+   press={fixed,slot,x:e.clientX,y:e.clientY,id:e.pointerId}
+  })
+  scroller.addEventListener('mousedown',e=>{
+   if(!press||e.button!==0)return
+   if(e.detail>1){cancel();return}
+   e.preventDefault();getSelection().removeAllRanges()
+   press.slot.setPointerCapture(press.id)
+  })
+  document.addEventListener('pointermove',e=>{
+   if(!press||press.id!==e.pointerId||!(e.buttons&1))return
+   if(!dragging){
+    if(Math.hypot(e.clientX-press.x,e.clientY-press.y)<3)return
+    const layer=document.createElement('div');layer.className='touchRange'
+    press.slot.append(layer)
+    fingerSelection={slot:press.slot,layer,mouse:true}
+    dragging={fixed:press.fixed,line:press.fixed.run.line}
+    skipClick=true
+   }
+   dragging.x=e.clientX;dragging.y=e.clientY
+   if(!frame)frame=requestAnimationFrame(update)
+  })
+  document.addEventListener('pointerup',e=>{
+   if(!press||press.id!==e.pointerId)return
+   if(dragging&&fingerSelection){
+    cancelAnimationFrame(frame)
+    paint(dragging.fixed,hit(press.slot,e.clientX,e.clientY,false))
+   }
+   cancel()
+  },true)
+  window.addEventListener('blur',cancel)
+  document.addEventListener('copy',e=>{
+   if(!fingerSelection?.data||dialog.open||e.target.matches('input,textarea,[contenteditable=true]'))return
+   e.preventDefault();e.clipboardData.setData('text/plain',fingerSelection.data.text)
+  })
+  scroller.addEventListener('pointercancel',cancel)
+  document.addEventListener('keydown',e=>{
+   if(!fingerSelection?.data||dialog.open||colorDialog.open||e.target.matches('input,textarea,[contenteditable=true]'))return
+   if(e.key==='Escape'){cancel();clearFingerSelection()}
+   if(e.ctrlKey&&e.key.toLowerCase()==='c'){
+    e.preventDefault()
+    navigator.clipboard.writeText(fingerSelection.data.text).catch(()=>toast('Unable to copy selection.'))
+   }
+  })
+ }
+}
+
+// PDF streams may alternate columns even when each paragraph reads vertically.
+// Group nearby spans into lines before walking between the two endpoints.
+function visualLines(runs){
+ const lines=[]
+ for(const b of runs){
+  b.height=b.bottom-b.top;b.cy=(b.top+b.bottom)/2
+ }
+ const sorted=runs.slice().sort((a,b)=>a.cy-b.cy)
+ const rows=[]
+ for(const b of sorted){
+  let row=rows.at(-1)
+  if(!row||b.cy-row.cy>Math.min(row.height,b.height)*.45){
+   row={cy:b.cy,height:b.height,items:[]};rows.push(row)
+  }
+  row.items.push(b)
+ }
+ let order=0
+ for(const row of rows){
+  let line
+  for(const b of row.items.sort((a,b)=>a.left-b.left)){
+   if(!line||b.left-line.right>row.height*1.7){
+    line={left:b.left,right:b.right,items:[],row,index:lines.length}
+    lines.push(line)
+   }
+   line.right=Math.max(line.right,b.right)
+   b.order=order++;b.line=line;line.items.push(b)
+  }
+ }
+ return lines
+}
+function visualSelection(slot,a,b,lines){
+ const from=a.run.line,to=b.run.line
+ const bounds=slot.words.getBoundingClientRect(),parts=[],text=[],r=document.createRange()
+ const overlaps=(l,v)=>Math.min(l.right,v.right)>Math.max(l.left,v.left)
+ for(let i=from.index;i<=to.index;i++){
+  const l=lines[i]
+  if(l!==from&&l!==to&&!overlaps(l,from)&&!overlaps(l,to))continue
+  let line='',right
+  for(const run of l.items){
+   if(run.order<a.run.order||run.order>b.run.order)continue
+   const t=run.span.firstChild
+   r.setStart(t,t===a.node?a.start:0);r.setEnd(t,t===b.node?b.end:t.length)
+   const rect=r.getBoundingClientRect()
+   if(!rect.width||!rect.height)continue
+   if(line&&rect.left-right>run.height*.12&&!/\s$/.test(line))line+=' '
+   line+=r.toString()
+   const x=clamp((rect.left-bounds.left)/bounds.width),y=clamp((rect.top-bounds.top)/bounds.height)
+   const w=clamp((rect.right-bounds.left)/bounds.width)-x,h=clamp((rect.bottom-bounds.top)/bounds.height)-y
+   const last=parts.at(-1)
+   if(right!=null&&rect.left-right<run.height*.65&&Math.abs(last[1]-y)<h*.22)last[2]=Math.max(last[2],x+w-last[0])
+   else parts.push([x,y,w,h])
+   right=rect.right
+  }
+  if(line.trim())text.push(line.trim())
+ }
+ if(!parts.length||!text.length)return
+ return {id:current.id,page:slot.num,parts,text:text.join('\n'),bounds}
 }
 
 // Tablet and desktop controls share the same commands as the compact Android reader.
@@ -3441,7 +3568,7 @@ async function prepareOffline(){
    if(worker.state==='redundant'&&!registration.active)offlineLabel.textContent='Offline setup failed · reload online'
   })
   await navigator.serviceWorker.ready
-  offlineLabel.textContent='Ready offline · 1.5.3'
+  offlineLabel.textContent='Ready offline · 1.5.4'
   navigator.storage?.persist?.().catch(()=>{})
  }catch{offlineLabel.textContent='Offline setup unavailable · use HTTPS'}
 }
