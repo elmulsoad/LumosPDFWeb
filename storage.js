@@ -23,22 +23,22 @@ window.lumos=(()=>{
   })
  }
  const row=e=>({payload:JSON.stringify(e)})
- async function put(bytes,title,replace=false){
+ async function put(bytes,title,replace=false,owner=''){
   const digest=await crypto.subtle.digest('SHA-256',bytes)
   const id=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
   await transact(['pdf','events'],'readwrite',(files,events)=>{
    const check=files.getKey(id)
    check.onsuccess=()=>{
-    if(check.result){if(replace)files.put(bytes,id);return}
-    files.add(bytes,id)
-    events.add(row({type:'book',id,title}))
+    if(check.result&&replace){files.put(bytes,id);return}
+    if(!check.result)files.add(bytes,id)
+    events.add(row({type:'book',id,title,_owner:owner}))
    }
   })
   return id
  }
  return {put,async call(op,arg){
   switch(op){
-   case 'put':return put(arg.bytes,arg.title)
+   case 'put':return put(arg.bytes,arg.title,false,arg.owner)
    case 'pdfKeys':return transact(['pdf'],'readonly',s=>s.getAllKeys())
    case 'pdf':{
     const bytes=await transact(['pdf'],'readonly',s=>s.get(arg))

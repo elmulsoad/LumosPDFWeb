@@ -41,15 +41,17 @@ async function api(path,body){
 function apply(e){
  const b=books.get(e.id)
  switch(e.type){
- case 'book':books.set(e.id,{...e,page:1,lists:new Set(),marks:new Map()});break
+ case 'book':if(books.has(e.id))break;books.set(e.id,{...e,page:1,lists:new Set(),marks:new Map()});break
  case 'list':lists.set(e.id,e.title);parents.set(e.id,e.parent||'');break
- case 'member':if(e.on)b.lists.add(e.list);else b.lists.delete(e.list);break
- case 'page':b.page=e.page;break
- case 'erase':b.marks.delete(e.mark);break
- default:b.marks.set(e.mark,e)
+ case 'member':if(!b)break;if(e.on)b.lists.add(e.list);else b.lists.delete(e.list);break
+ case 'page':if(!b)break;b.page=e.page;break
+ case 'erase':if(!b)break;b.marks.delete(e.mark);break
+ default:if(b)b.marks.set(e.mark,e)
  }}
 async function sync(){
+ const epoch=installed?spaceEpoch:0
  const events=await api('events?after='+seq)
+ if(installed&&epoch!==spaceEpoch)return
  let changed=false
  for(const row of events)if(row.seq>seq){const event=JSON.parse(row.payload);delete event._stamp;apply(event);seq=row.seq;changed=true}
  $('#status').textContent=installed?'● On device':'● Connected'
@@ -67,8 +69,8 @@ function draw(){
  librarySections()
  const nav=$('#lists'),grid=$('#grid'),title=lists.get(active)||'All PDFs'
  nav.replaceChildren();grid.replaceChildren()
- for(const [id,t] of [['','All PDFs'],...lists]){
- const n=button(id?collectionPath(id):t,()=>{active=id;$('#search').value='';draw()});n.classList.toggle('on',id===active);nav.append(n)}
+ for(const [id,t] of [['','All PDFs']]){
+ const n=button(id?collectionPath(id):t,()=>{active=id;$('#search').value='';draw()});n.classList.toggle('on',id===active);n.append(el('small',String(books.size)));nav.append(n)}
  $('#title').textContent=title
  const results=[...books.values()].reverse().filter(b=>(!active||[...b.lists].some(id=>includesList(id,active)))&&b.title.toLowerCase().includes($('#search').value.toLowerCase()))
  $('#count').textContent=results.length+' PDF'+(results.length===1?'':'s')
@@ -80,6 +82,7 @@ function draw(){
  const card=el('div',''),cover=button('',()=>openBook(b));cover.className='cover'
  cover.style.setProperty('--h',parseInt(b.id.slice(0,4),16)%360)
  cover.append(el('small','PDF'),el('b',b.title),el('small','PAGE '+b.page))
+ if(active)queueCover(cover,b)
  const bottom=el('header','');bottom.append(el('span',b.marks.size+(b.marks.size===1?' mark':' marks')),button('Add to collection',()=>organize(b)))
  card.append(cover,bottom);grid.append(card)}
 }
@@ -1068,6 +1071,7 @@ const scroller=$('#scroll')
 let continuous=localStorage.pagesMode!=='single',observer,slots=[],activeSlot,scrollTimer,zoomTimer,scrollFrame,gesture,manualUntil=0
 const visibleSlots=new Set()
 function disposePages(){
+ stopZoomTween();cancelAnimationFrame(pinchFrame);pinchFrame=0;pinchTarget=null
  finishComment()
  if(editor)finishTyping()
  resetEdit()
@@ -1109,12 +1113,12 @@ function drawSlot(slot){
  for(const m of current.marks.values())if(m.page===num&&m.rect&&m.style!=='Pen'){
  for(const part of (Array.isArray(m.parts)?m.parts:[m.rect]))if(Array.isArray(part)&&part.length===4&&part.every(Number.isFinite))rect(part,m,over)}
 }
-function slotSize(slot){
+function slotSize(slot,cw=scroller.clientWidth,ch=scroller.clientHeight){
  const b=slot.base
- const width=(fullState?Math.max(scroller.clientWidth,scroller.clientHeight*b.width/b.height):Math.min(scroller.clientWidth-(androidUI?8:28),fitPage?(scroller.clientHeight-64)*b.width/b.height:Infinity))*scale
- slot.style.width=width+'px';slot.style.height=width*b.height/b.width+'px'
- slot.px=width;if(slot.ready)drawTexts(slot)
- if(slot===slots.at(-1))slot.style.marginBottom=Math.max(0,scroller.clientHeight-width*b.height/b.width-70)+'px'
+ const width=(fullState?Math.max(cw,ch*b.width/b.height):Math.min(cw-(androidUI?8:28),fitPage?(ch-64)*b.width/b.height:Infinity))
+ slot.style.width='calc('+width+'px * var(--magnification))';slot.style.height='calc('+width*b.height/b.width+'px * var(--magnification))'
+ slot.unitWidth=width;slot.px=width*scale;if(slot.ready)drawTexts(slot)
+ if(slot===slots.at(-1))slot.style.marginBottom=Math.max(0,ch-slot.px*b.height/b.width-70)+'px'
 }
 async function loadSlot(slot){
  if(slot.promise)return slot.promise
@@ -1126,9 +1130,9 @@ async function loadSlot(slot){
  const p=await source.getPage(slot.num)
  if(stale())return
  const old=activeSlot.offsetTop
- slot.base=p.getViewport({scale:1});slotSize(slot)
+ slot.base=p.getViewport({scale:1});slotSize(slot);queueRails()
  if(slot.num<page)scroller.scrollTop+=activeSlot.offsetTop-old
- const w=slot.px
+ const w=slot.px,renderScale=scale
  const ratio=androidUI?Math.min(Math.max(2,devicePixelRatio),4096/w,4096*slot.base.width/(slot.base.height*w),Math.sqrt(7500000*slot.base.width/slot.base.height)/w)
  :Math.min(devicePixelRatio,2,3200/w,Math.sqrt(9000000*slot.base.width/slot.base.height)/w)
  const v=p.getViewport({scale:w*ratio/slot.base.width}),canvas=el('canvas','')
@@ -1136,11 +1140,12 @@ async function loadSlot(slot){
  slot.job=p.render({canvasContext:canvas.getContext('2d'),viewport:v})
  await slot.job.promise
  if(stale())return
- slot.oldScale=scale;slot.canvas=canvas;slot.words=el('div','');slot.words.className='words'
+ slot.oldScale=renderScale;slot.canvas=canvas;slot.words=el('div','');slot.words.className='words'
  slot.overlay=el('div','');slot.overlay.className='overlay'
  slot.strokes=svgNode('svg');slot.strokes.setAttribute('class','strokes');slot.strokes.setAttribute('preserveAspectRatio','none')
  slot.replaceChildren(canvas,slot.words,slot.strokes,slot.overlay)
  bindMarker(slot.overlay);bindPen(slot.overlay)
+ if(renderScale!==scale){slot.words.style.transformOrigin='top left';slot.words.style.transform='scale('+scale/renderScale+')'}
  slot.ready=true
  if(slot===activeSlot)activate(slot)
  slot.embeddedComments=[]
@@ -1180,8 +1185,10 @@ async function render(anchor){
  const s=el('div','');s.className='sheet';s.num=i;s.gen=0;s.source=source;s.base=i===n?base:same&&oldSizes.get(i)||base
  slots.push(s);frag.append(s)
  }
- for(const s of slots)slotSize(s)
- scroller.append(frag);updateDrawing()
+ scroller.style.setProperty('--magnification',scale)
+ const cw=scroller.clientWidth,ch=scroller.clientHeight
+ for(const s of slots)slotSize(s,cw,ch)
+ scroller.append(frag);queueRails();updateDrawing()
  const target=slots[continuous?n-1:0]
  focusSlot(target,false);manualUntil=performance.now()+220
  if(anchor){
@@ -1228,22 +1235,26 @@ function zoomTo(z,at){
  const anchor=at||anchorAt();manualUntil=performance.now()+350
  scale=Math.min(4,Math.max(.25,Math.round(z*1000)/1000));metrics()
  clearTimeout(zoomTimer)
- for(const s of slots){
+ scroller.style.setProperty('--magnification',scale)
+ for(const s of visibleSlots){
  if(s.ready){s.words.style.transformOrigin='top left';s.words.style.transform='scale('+scale/(s.oldScale||Number(s.dataset.scale)||1)+')'}
- slotSize(s)
+ s.px=s.unitWidth*scale
  }
  const s=slots[continuous?anchor.n-1:0]||activeSlot
+ s.px=s.unitWidth*scale
+ const last=slots.at(-1);last.style.marginBottom=Math.max(0,scroller.clientHeight-last.unitWidth*scale*last.base.height/last.base.width-70)+'px'
+ queueRails()
  scroller.scrollTo(s.offsetLeft+anchor.fx*s.px-anchor.x,s.offsetTop+anchor.fy*s.offsetHeight-anchor.y)
  zoomTimer=setTimeout(()=>{if(!gesture&&!stroke&&!drag&&!editor)refreshZoom()},170)
 }
 $('#prev').onclick=()=>go(page-1);$('#next').onclick=()=>go(page+1);$('#page').onchange=e=>go(+e.target.value)
-$('#minus').onclick=()=>zoomTo(scale-.25);$('#plus').onclick=()=>zoomTo(scale+.25)
+$('#minus').onclick=()=>easeZoom(-.25);$('#plus').onclick=()=>easeZoom(.25)
 $('#zoom').onclick=()=>{fitPage=false;scale=1;render()}
 
 scroller.addEventListener('wheel',e=>{
  manualUntil=0
  if(!e.ctrlKey&&!e.metaKey)return
- e.preventDefault();if(activeSlot)zoomTo(scale*Math.exp(-e.deltaY*.005),anchorAt(e.clientX,e.clientY))
+ e.preventDefault();if(activeSlot)wheelZoom(e,anchorAt(e.clientX,e.clientY))
 },{passive:false})
 let pinchFrame=0,pinchTarget
 function refreshZoom(){
@@ -1262,12 +1273,13 @@ scroller.addEventListener('touchstart',e=>{
  manualUntil=0
  if(e.touches.length!==2||!activeSlot)return
  e.preventDefault();resetEdit();cancelPen();drag=null;overlay()
- const f=pinchInfo(e.touches);gesture={...f,scale,anchor:anchorAt(f.x,f.y)}
+ stopZoomTween();const f=pinchInfo(e.touches);gesture={...f,scale,anchor:anchorAt(f.x,f.y)}
 },{passive:false})
 scroller.addEventListener('touchmove',e=>{
  if(!gesture||e.touches.length!==2)return
  e.preventDefault();const f=pinchInfo(e.touches)
- zoomTo(gesture.scale*f.d/Math.max(1,gesture.d),gesture.anchor)
+ pinchTarget={z:gesture.scale*f.d/Math.max(1,gesture.d),anchor:{...gesture.anchor,x:gesture.anchor.x+f.x-gesture.x,y:gesture.anchor.y+f.y-gesture.y}}
+ if(!pinchFrame)pinchFrame=requestAnimationFrame(()=>{pinchFrame=0;if(gesture&&pinchTarget)zoomTo(pinchTarget.z,pinchTarget.anchor)})
 },{passive:false})
 function endGesture(e){
  if(!gesture||e.touches.length>=2)return
@@ -1291,7 +1303,7 @@ percent.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();percen
 document.addEventListener('pointerdown',e=>{if(!zoomPanel.contains(e.target)&&e.target!==percent)zoomPanel.hidden=true},true)
 bar.addEventListener('wheel',e=>{
  if(!activeSlot)return
- e.preventDefault();zoomTo(scale*Math.exp(-e.deltaY*.005))
+ e.preventDefault();wheelZoom(e,anchorAt())
 },{passive:false})
 bar.addEventListener('touchstart',e=>{
  if(e.touches.length===2&&activeSlot){e.preventDefault();gesture={...pinchInfo(e.touches),scale,anchor:anchorAt()}}
@@ -1301,6 +1313,64 @@ bar.addEventListener('touchmove',e=>{
  e.preventDefault();zoomTo(gesture.scale*pinchInfo(e.touches).d/Math.max(1,gesture.d),gesture.anchor)
 },{passive:false})
 bar.addEventListener('touchend',endGesture);bar.addEventListener('touchcancel',endGesture)
+
+let zoomFrame=0,goal=0,railFrame=0
+function stopZoomTween(){cancelAnimationFrame(zoomFrame);zoomFrame=0;goal=0}
+function easeZoom(delta,anchor){
+ if(!activeSlot||gesture)return
+ anchor??=anchorAt()
+ const dest=Math.min(4,Math.max(.25,(goal||scale)+delta)),start=performance.now(),from=scale
+ stopZoomTween();goal=dest
+ function step(now){
+  const k=clamp((now-start)/185)
+  zoomTo(from+(dest-from)*(1-(1-k)**3),anchor)
+  if(k<1)zoomFrame=requestAnimationFrame(step)
+  else stopZoomTween()
+ }
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)step(start+190)
+ else zoomFrame=requestAnimationFrame(step)
+}
+function wheelZoom(e,anchor){
+ const base=goal||scale
+ easeZoom(base*(Math.exp(-e.deltaY*.005)-1),anchor)
+}
+const scrollRails=['vertical','horizontal'].map((dir,index)=>{
+ const track=el('div',''),thumb=el('span','')
+ track.id=dir+'Scroll';track.className='scrollRail';track.tabIndex=0
+ track.setAttribute('role','scrollbar');track.setAttribute('aria-controls','scroll')
+ track.setAttribute('aria-orientation',dir);track.ariaLabel=dir+' scrolling'
+ track.append(thumb);desk.append(track)
+ const prop=index?'scrollLeft':'scrollTop',axis=index?'clientX':'clientY'
+ const client=index?'clientWidth':'clientHeight',extent=index?'scrollWidth':'scrollHeight'
+ let max=0,length=0,offset=0
+ function draw(){
+  max=scroller[extent]-scroller[client]
+  track.hidden=!current||max<=1
+  if(track.hidden)return
+  const size=track[client],width=Math.max(32,Math.round(size*scroller[client]/scroller[extent]))
+  length=Math.max(1,size-width)
+  thumb.style[index?'width':'height']=width+'px'
+  offset=Math.round(length*clamp(scroller[prop]/max))
+  thumb.style.transform=(index?'translateX(':'translateY(')+offset+'px)'
+  track.setAttribute('aria-valuenow',Math.round(offset/length*100))
+ }
+ track.onpointerdown=e=>{
+  if(e.button!==0||!max)return
+  e.preventDefault();track.setPointerCapture(e.pointerId)
+  const origin=track.getBoundingClientRect()[index?'left':'top']
+  const grab=e.target===thumb?e[axis]-origin-offset:(track[client]-length)/2
+  track.onpointermove=t=>{if(track.hasPointerCapture(t.pointerId)){manualUntil=0;scroller[prop]=max*clamp((t[axis]-origin-grab)/length);draw()}}
+  track.onpointermove(e)
+ }
+ track.onkeydown=e=>{
+  const d={ArrowLeft:-50,ArrowRight:50,ArrowUp:-50,ArrowDown:50,Home:-max,End:max,PageUp:-scroller[client],PageDown:scroller[client]}[e.key]
+  if(d!==undefined){e.preventDefault();e.stopPropagation();scroller[prop]+=d}
+ }
+ return draw
+})
+function queueRails(){if(!railFrame)railFrame=requestAnimationFrame(()=>{railFrame=0;scrollRails.forEach(f=>f())})}
+scroller.addEventListener('scroll',queueRails,{passive:true})
+new ResizeObserver(queueRails).observe(scroller)
 
 // Library and reader share a strip of open documents.
 const opened=new Map(),strip=el('div',''),fileTabs=el('div','')
@@ -1639,12 +1709,13 @@ readerRoot.append(eraseModes)
 const eraseButton=commands.get('eraser')
 function openEraser(){
  if(!eraseModes.hidden){eraseModes.hidden=true;return}
+ const activateOnly=!eraseMode
  hideMenu();penPanel.hidden=true
  const box=eraseButton.getBoundingClientRect()
  eraseModes.replaceChildren()
  for(const [mode,title] of [['stroke','Stroke eraser'],['regular','Regular eraser']]){
  const item=button(title,()=>{
- setMarker(false);getSelection().removeAllRanges();eraseMode=mode
+ setMarker(false);getSelection().removeAllRanges();eraseMode=mode;localStorage.lastEraser=mode;eraseModes.hidden=true
  eraseButton.classList.add('on');eraseButton.setAttribute('aria-pressed','true')
  if(!androidUI)eraseButton.lastChild.textContent=(mode==='regular'?'Regular':'Stroke')+' ▾'
  commands.get('select').classList.remove('on')
@@ -1652,6 +1723,11 @@ function openEraser(){
  })
  if(androidUI)item.prepend(icon(mode==='stroke'?'strokeErase':'eraser'))
  item.dataset.mode=mode;item.setAttribute('aria-pressed',String(eraseMode===mode));eraseModes.append(item)
+ }
+ if(activateOnly){
+  const remembered=localStorage.lastEraser==='regular'?'regular':'stroke'
+  eraseModes.querySelector('[data-mode="'+remembered+'"]').click()
+  return
  }
  eraseModes.hidden=false
  eraseModes.style.left=Math.max(4,Math.min(innerWidth-eraseModes.offsetWidth-6,box.left))+'px'
@@ -2617,20 +2693,65 @@ function librarySections(){
   const row=el('div',''),choose=button(collectionPath(id),()=>{active=id;$('#search').value='';draw()})
   choose.classList.toggle('on',active===id)
   const move=button('⋯',()=>chooseParent(id));move.title=move.ariaLabel='Move '+lists.get(id)
+  const count=[...books.values()].filter(book=>[...book.lists].some(list=>includesList(list,id))).length
+  const total=el('small',String(count));total.title=count+' PDFs'
+  choose.append(total)
   row.append(choose,move);tree.append(row)
  }
  section.append(tree)
  if(active)section.append(button('＋ New subcollection',()=>newList(null,active)))
  document.querySelector('#collectionSection')?.remove()
- grid.after(section)
+ nav.after(section)
+ coverObserver.disconnect();coverQueue.length=0
  if(!active&&!$('#search').value){
   const recent=el('section','');recent.id='recentSection';recent.append(el('h2','Recents'))
   const row=el('div','')
-  for(const book of recentBooks()){const b=button(book.title,()=>openBook(book));b.append(el('small','Page '+book.page));row.append(b)}
+  for(const book of recentBooks()){const b=button('',()=>openBook(book));b.className='recentBook';b.title=book.title;b.append(el('i','PDF'),el('b',book.title),el('small','Page '+book.page));row.append(b)}
   if(!row.children.length)row.append(el('small','Recently opened PDFs will appear here.'))
   recent.append(row);$('.intro').before(recent)
  }
 }
+
+const coverQueue=[]
+let paintingCover=false
+const coverObserver=new IntersectionObserver(entries=>{
+ for(const e of entries)if(e.isIntersecting&&e.target.isConnected){coverObserver.unobserve(e.target);coverQueue.push(e.target)}
+ paintCovers()
+},{rootMargin:'180px'})
+function queueCover(button,book){
+ button.classList.add('collectionBook')
+ button.dataset.pdf=book.id
+ coverObserver.observe(button)
+}
+async function paintCovers(){
+ if(paintingCover)return
+ paintingCover=true
+ try{
+ while(coverQueue.length){
+  const button=coverQueue.shift()
+  if(!button.isConnected||!active)continue
+  let job
+  try{
+   const data=await api('pdf?id='+button.dataset.pdf)
+   if(!button.isConnected)continue
+   job=pdf.getDocument(options(data))
+   const source=await job.promise,first=await source.getPage(1)
+   const v=first.getViewport({scale:1}),view=first.getViewport({scale:Math.min(420/v.width,560/v.height)})
+   const thumb=el('canvas','');thumb.width=Math.ceil(view.width);thumb.height=Math.ceil(view.height)
+   await first.render({canvasContext:thumb.getContext('2d'),viewport:view}).promise
+   if(button.isConnected)button.firstElementChild.replaceWith(thumb)
+  }catch{/* Keep the PDF badge if the cover cannot be rendered. */}
+  finally{if(job)await job.destroy().catch(()=>{})}
+ }
+ }finally{paintingCover=false}
+}
+const libraryAside=$('#library aside')
+const navToggle=button('☰',()=>{libraryAside.classList.toggle('navOpen');navToggle.ariaExpanded=String(libraryAside.classList.contains('navOpen'))})
+navToggle.id='navToggle';navToggle.ariaLabel='All PDFs and collections';$('#library article header').prepend(navToggle)
+const navClose=button('×',()=>libraryAside.classList.remove('navOpen'));navClose.id='navClose';navClose.ariaLabel='Close sidebar'
+libraryAside.querySelector('strong').append(navClose)
+libraryAside.addEventListener('click',e=>{if(e.target.closest('#lists button,.collectionTree button:first-child'))libraryAside.classList.remove('navOpen')})
+document.addEventListener('pointerdown',e=>{if(!libraryAside.contains(e.target)&&!navToggle.contains(e.target))libraryAside.classList.remove('navOpen')})
 
 // Read actual glyph positions, including embedded fonts, hex strings and TJ arrays.
 // Keep the original bytes untouched and rebuild edited pages from the same source.
@@ -2814,7 +2935,7 @@ async function nativeCall(op,arg){
  mobile.savePdf(arg.title,arg.id||'',!!arg.asCopy||!arg.id)
  })
  }
- arg=arg.title
+ arg=arg.owner?{title:arg.title,owner:arg.owner}:arg.title
  }
  if(op==='pdf'){
  const response=await fetch('/documents/'+arg)
@@ -2829,16 +2950,16 @@ let fileQueue=Promise.resolve()
 let lastStamp=0
 async function localApi(path,body){
  const url=new URL(path,'https://local/')
- if(url.pathname==='/events')return nativeCall('events',Number(url.searchParams.get('after')))
+ if(url.pathname==='/events')return visibleRows(await nativeCall('events',Number(url.searchParams.get('after'))))
  if(url.pathname==='/event'){
  const data=JSON.parse(body)
- return nativeCall('add',(Array.isArray(data)?data:[data]).map(e=>({...e,_stamp:[lastStamp=Math.max(Date.now(),lastStamp+1),crypto.randomUUID()]})))
+ return nativeCall('add',(Array.isArray(data)?data:[data]).map(e=>({...e,_owner:ownerFor(e),_stamp:[lastStamp=Math.max(Date.now(),lastStamp+1),crypto.randomUUID()]})))
  }
  if(url.pathname==='/pdf'){
  if(body===undefined)return (await nativeCall('pdf',url.searchParams.get('id'))).buffer
  const bytes=new Uint8Array(body instanceof Blob?await body.arrayBuffer():body)
  const title=url.searchParams.get('title').slice(0,200)
- const job=fileQueue.then(()=>body instanceof File&&!mobile?window.lumos.put(bytes,title,body):nativeCall('put',{bytes,title}))
+ const job=fileQueue.then(()=>body instanceof File&&!mobile?window.lumos.put(bytes,title,body):nativeCall('put',{bytes,title,owner:url.searchParams.get('owner')||''}))
  fileQueue=job.catch(()=>{})
  return job
  }
@@ -2850,6 +2971,75 @@ if(nativeApp){
  cloud.id='cloudSettings'
  $('.intro').append(cloud)
 
+}
+
+let spaceEpoch=0,space='',profileSpace=''
+const deviceIds=new Set(),accountIds=new Set(),legacyDownloads=new Set()
+function ownerFor(e){
+ if(deviceIds.has(e.id))return e.type==='member'&&accountIds.has(e.list)?space:''
+ return accountIds.has(e.id)?(space||profileSpace):''
+}
+function visibleRows(rows,cloudOnly=false){
+ const output=[]
+ for(const row of rows){
+  const e=JSON.parse(row.payload)
+  const scope=e._owner??(legacyDownloads.has(e.id)?localStorage.legacySpace:'')
+  if(cloudOnly&&!scope)continue
+  if(scope&&scope!==space&&scope!==profileSpace)continue
+  if(e.type==='book'||e.type==='list'){
+   if(scope)accountIds.add(e.id)
+   else deviceIds.add(e.id)
+  }
+  delete e._owner
+  output.push({seq:row.seq,payload:JSON.stringify(e)})
+ }
+ // Advance polling past hidden rows without returning their content.
+ if(rows.length&&output.at(-1)?.seq!==rows.at(-1).seq)output.push({seq:rows.at(-1).seq,payload:'{"type":"skip"}'})
+ return output
+}
+async function initSpaces(key=''){
+ profileSpace=key?'profile:'+key:''
+ if(!ipadUI&&key)await nativeCall('legacyProfile',null)
+ if(!localStorage.legacyInventory){
+  const ids=[]
+  if(ipadUI){
+   try{
+    const folder=await (await navigator.storage.getDirectory()).getDirectoryHandle('LumosPDF')
+    for await(const name of folder.keys())if(/^[a-f0-9]{64}\.pdf$/.test(name))ids.push(name.slice(0,-4))
+   }catch{}
+   try{
+    const cache=await caches.open('LumosPDF')
+    for(const req of await cache.keys()){const id=req.url.split('/').pop().slice(0,-4);if(/^[a-f0-9]{64}$/.test(id))ids.push(id)}
+   }catch{}
+  }else if(localStorage.provider){
+   const files=new Set(await nativeCall('deviceSources',null))
+   for(const row of await nativeCall('events',0)){
+    const e=JSON.parse(row.payload)
+    if(e.type==='book'&&!('_owner' in e)&&!files.has(e.id))ids.push(e.id)
+   }
+  }
+  localStorage.legacySpace=localStorage.driveUser?'google:'+localStorage.driveUser:'legacy'
+  localStorage.legacyInventory=JSON.stringify(ids)
+ }
+ for(const id of JSON.parse(localStorage.legacyInventory))legacyDownloads.add(id)
+ space=cloudPrefs.provider?(cloudPrefs.librarySpace||(cloudPrefs.driveUser?'google:'+cloudPrefs.driveUser:profileSpace||'legacy')):''
+}
+async function useSpace(next){
+ if(space===next)return
+ if(current)library()
+ await pendingEdit;await fileQueue
+ const keep=new Set(deviceIds)
+ for(const tab of [...opened.values()])if(!keep.has(tab.book.id))await closeBook(tab)
+ spaceEpoch++;space=next;seq=0;active=''
+ deviceIds.clear();accountIds.clear()
+ books.clear();lists.clear();parents.clear();undoStack.length=redoStack.length=0
+ $('#search').value=''
+ await sync()
+ for(const tab of opened.values()){
+  const book=books.get(tab.book.id)
+  if(book){tab.book=book;tab.page=book.page}
+ }
+ draw();drawTabs()
 }
 
 let cloudPrefs=localStorage
@@ -2874,7 +3064,7 @@ function cloudPanel(){
  }else{
  box.append(button('Sync now',run(()=>syncCloud(p))),button(cloudPrefs.autoSync==='off'?'Enable automatic sync':'Pause automatic sync',run(()=>{cloudPrefs.autoSync=cloudPrefs.autoSync==='off'?'on':'off'})),button('Disconnect',run(async()=>{
  await nativeCall('auth',{provider:p,mode:'disconnect'})
- delete cloudPrefs.provider;delete cloudPrefs.synced;cloudMessage='Disconnected. Local and cloud copies were kept.'
+ delete cloudPrefs.provider;delete cloudPrefs.synced;delete cloudPrefs.librarySpace;await useSpace('');cloudMessage='Disconnected. Local and cloud copies were kept.'
  })))
  }
  box.append(el('p',syncing?'Syncing…':cloudMessage||cloudPrefs.synced||''))
@@ -2911,7 +3101,7 @@ async function cloudFolder(provider,token){
  if(!folder)folder=(await (await request(drive,'POST',JSON.stringify({name:'Lumos',mimeType:'application/vnd.google-apps.folder'}),'application/json')).json()).id
  }else folder=(await (await request(graph+'/special/approot')).json()).id
  const files=new Map((await list("'"+folder+"' in parents")).map(f=>[f.name,f.id]))
- return {files,async get(name){
+ return {folderId:folder,files,async get(name){
  const id=encodeURIComponent(files.get(name))
  if(google)return request(drive+'/'+id+'?alt=media')
  const item=await (await request(graph+'/items/'+id+'?$select=id,@microsoft.graph.downloadUrl')).json()
@@ -2937,8 +3127,9 @@ async function reconcile(folder){
  const device=cloudPrefs.deviceId||=crypto.randomUUID(),name='library-'+device+'.json'
  async function local(){
  const latest=new Map()
- for(const row of await nativeCall('events',0)){
+ for(const row of visibleRows(await nativeCall('events',0),cloudPrefs.deviceSync==='off')){
  const e=JSON.parse(row.payload)
+ if(e.type==='skip')continue
  e._stamp??=[row.seq,device]
  latest.set(entity(e),e)
  }
@@ -2950,6 +3141,7 @@ async function reconcile(folder){
  const entries=await (await folder.get(file)).json()
  if(!Array.isArray(entries))throw Error('Unrecognized sync data')
  for(const e of entries){
+ if(e)delete e._owner
  if(!e||!['book','list','note','highlight','page','erase','member'].includes(e.type)||!/^([a-f0-9]{64}|[a-f0-9-]{36})$/.test(e.id)||!Number.isSafeInteger(e._stamp?.[0])||typeof e._stamp[1]!=='string')throw Error('Invalid sync record')
  if(e.type==='book'&&(!/^[a-f0-9]{64}$/.test(e.id)||typeof e.title!=='string'))throw Error('Invalid document in sync data')
  if(['note','highlight','erase'].includes(e.type)&&!/^([a-f0-9-]{36}|[a-f0-9]{64})$/.test(e.mark))throw Error('Invalid annotation in sync data')
@@ -2968,7 +3160,7 @@ async function reconcile(folder){
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
  if(hash!==e.id)throw Error('Cloud PDF checksum failed')
  if(missing)await window.lumos.put(bytes,e.title,true)
- else await localApi('pdf?title='+encodeURIComponent(e.title),bytes)
+ else await localApi('pdf?title='+encodeURIComponent(e.title)+'&owner='+encodeURIComponent(space),bytes)
  if(typeof mirrorDownload==='function')await mirrorDownload(e,bytes)
  }else if(!folder.files.has(file))await folder.put(file,await nativeCall('pdf',e.id),'application/pdf')
  }
@@ -2978,7 +3170,7 @@ async function reconcile(folder){
  if(e.type!=='list'&&!currentLocal.has(e.id+'/book'))throw Error('Missing book in cloud library')
  changes.push(e);currentLocal.set(key,e)
  }
- if(changes.length)await nativeCall('add',changes)
+ if(changes.length)await nativeCall('add',changes.map(e=>({...e,_owner:space})))
  if(changes.length||currentLocal.size!==snapshot.size)await sync()
  const body=JSON.stringify([...currentLocal.values()])
  const digest=String(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body))))
@@ -2995,7 +3187,13 @@ async function syncCloud(provider,connect=false){
  const token=await nativeCall('auth',{provider,mode:connect?'connect':'refresh'})
  cloudPrefs.provider=provider
  if(connect)delete cloudPrefs.lastDigest
- await reconcile(await cloudFolder(provider,token))
+ const folder=await cloudFolder(provider,token)
+ const owner=ipadUI?'google:'+cloudPrefs.driveUser:provider+':'+folder.folderId
+ if(!ipadUI&&!profileSpace&&localStorage.legacySpace==='legacy'&&space==='legacy')localStorage.legacySpace=owner
+ if(cloudPrefs.librarySpace!==owner)delete cloudPrefs.lastDigest
+ cloudPrefs.librarySpace=owner
+ await useSpace(owner)
+ await reconcile(folder)
  cloudPrefs.synced='Last synced '+new Date().toLocaleString()
  cloudMessage=''
  }finally{syncing=false;label.textContent='Cloud & sync'}
@@ -3044,7 +3242,7 @@ async function prepareOffline(){
    if(worker.state==='redundant'&&!registration.active)offlineLabel.textContent='Offline setup failed · reload online'
   })
   await navigator.serviceWorker.ready
-  offlineLabel.textContent='Ready offline · 1.4'
+  offlineLabel.textContent='Ready offline · 1.5'
   navigator.storage?.persist?.().catch(()=>{})
  }catch{offlineLabel.textContent='Offline setup unavailable · use HTTPS'}
 }
@@ -3063,6 +3261,7 @@ function loadGoogle(){
  })
 }
 function hasDrive(){return driveSession&&Date.now()<driveSession.until}
+let accountOnly=false
 window.lumos.authorize=async({mode})=>{
  if(mode==='refresh'){
   if(!hasDrive())throw Error('Reconnect to Google Drive to resume sync.')
@@ -3082,46 +3281,67 @@ window.lumos.authorize=async({mode})=>{
  const {user}=await check.json()
  if(!user?.permissionId)throw Error('Cannot verify your Drive account.')
  if(cloudPrefs.driveUser&&cloudPrefs.driveUser!==user.permissionId)throw Error('Choose your linked account or disconnect it first.')
- if(!cloudPrefs.driveUser&&!confirm('Sync all local PDFs, annotations, collections and reading progress with the Lumos folder on '+(user.displayName||'this account')+'’s Google Drive?'))throw Error('Sync cancelled.')
+ if(!cloudPrefs.driveUser&&!accountOnly&&!confirm('Sync all local PDFs, annotations, collections and reading progress with the Lumos folder on '+(user.displayName||'this account')+'’s Google Drive?'))throw Error('Sync cancelled.')
+ if(!cloudPrefs.driveUser)cloudPrefs.deviceSync=accountOnly?'off':'on'
  cloudPrefs.driveUser=user.permissionId;cloudPrefs.driveName=user.displayName||'Google Drive'
  driveSession={token,until:Date.now()+Number(response.expires_in)*1000-60000}
  return token
 }
 const driveButton=$('#cloudSettings')
-function drivePanel(){
- const box=modal('Google Drive'),linked=!!cloudPrefs.driveUser
+const accountButton=button('Account',()=>drivePanel(true))
+accountButton.id='accountButton'
+$('#library article header').append(accountButton)
+async function signOutWeb(){
+ if(syncing||accountBusy)return false
+ accountBusy=true
+ try{
+  driveSession=null;cloudMessage=''
+  for(const key of ['provider','driveUser','driveName','lastDigest','synced','librarySpace'])delete cloudPrefs[key]
+  await useSpace('')
+  ipadSync()
+  return true
+ }finally{accountBusy=false}
+}
+function drivePanel(account=false){
+ const heading=account?'Account':'Google Drive'
+ const box=modal(heading),linked=!!cloudPrefs.driveUser
  const status=el('p',cloudMessage||cloudPrefs.synced||'')
- box.append(el('p',linked?'Linked to '+cloudPrefs.driveName:'Optional sync shares your entire Lumos library with a Lumos folder in Google Drive.'))
+ box.append(el('p',linked?'Linked to '+cloudPrefs.driveName+(cloudPrefs.deviceSync==='off'?' · Cloud PDFs only':' · Device and cloud PDFs'):account?'Sign in to see your Google Drive library. Your device PDFs stay here and will not be uploaded by signing in.':'Optional sync shares your entire Lumos library with a Lumos folder in Google Drive.'))
  box.append(el('p','Offline edits stay on this iPad. Sync runs while Lumos is open and authorized. Reconnect when the session expires.'),status)
- const run=button(hasDrive()?'Sync now':linked?'Reconnect Google Drive':'Connect Google Drive',async()=>{
+ const run=button(hasDrive()?'Sync now':linked?'Reconnect Google Drive':account?'Sign in with Google':'Connect Google Drive',async()=>{
   if(syncing)return
+  accountOnly=account
   run.disabled=true;status.textContent='Connecting…'
   try{await syncCloud('google',!hasDrive())}
   catch(e){cloudMessage=e.message;if(/401/.test(e.message))driveSession=null}
-  if(dialog.open&&$('#heading').textContent==='Google Drive')drivePanel()
+  if(dialog.open&&$('#heading').textContent===heading)drivePanel(account)
  })
  box.append(run)
  run.disabled=syncing||!navigator.onLine||!hasDrive()
  if(!navigator.onLine)status.textContent='Offline · reconnect to sync'
  else if(!hasDrive())loadGoogle().then(()=>run.disabled=syncing).catch(e=>status.textContent=e.message)
  if(linked){
+  if(cloudPrefs.deviceSync==='off')box.append(button('Include device PDFs in sync',()=>{
+   if(syncing||!confirm('Upload device PDFs, collections, annotations and reading progress to '+cloudPrefs.driveName+' on the next sync?'))return
+   cloudPrefs.deviceSync='on';delete cloudPrefs.lastDigest;drivePanel(account)
+  }))
   box.append(button(cloudPrefs.autoSync==='off'?'Enable automatic sync':'Pause automatic sync',()=>{
-   cloudPrefs.autoSync=cloudPrefs.autoSync==='off'?'on':'off';drivePanel()
-  }),button('Sign out',()=>{
-   if(syncing)return
-   driveSession=null;cloudMessage=''
-   for(const key of ['provider','driveUser','driveName','lastDigest','synced'])delete cloudPrefs[key]
-   drivePanel()
-  }),button('Sign in with another account',()=>{
-   if(syncing||!confirm('Sign out of Drive? Local PDFs will remain on this iPad. You can choose another Google account and confirm before sharing this library.'))return
-   driveSession=null;cloudMessage=''
-   for(const key of ['provider','driveUser','driveName','lastDigest','synced'])delete cloudPrefs[key]
-   drivePanel();const connect=Array.from(box.querySelectorAll('button')).find(b=>b.textContent==='Connect Google Drive');if(connect&&!connect.disabled)connect.click()
+   cloudPrefs.autoSync=cloudPrefs.autoSync==='off'?'on':'off';drivePanel(account)
+  }),button('Sign out',async()=>{
+   if(await signOutWeb())drivePanel(true)
+  }),button('Sign in with another account',async()=>{
+   if(await signOutWeb()){
+    drivePanel(true)
+    await loadGoogle()
+    const sign=Array.from(box.querySelectorAll('button')).find(b=>b.textContent==='Sign in with Google')
+    if(sign&&!sign.disabled)sign.click()
+   }
   }))
  }
 }
-driveButton.onclick=drivePanel
+driveButton.onclick=()=>drivePanel(false)
 function ipadSync(){
+ accountButton.title=cloudPrefs.driveName||'Sign in with Google'
  if(!document.hidden&&hasDrive()&&cloudPrefs.driveUser)automaticSync()
  driveButton.textContent=syncing?'Syncing…':cloudPrefs.driveUser&&!hasDrive()?'Reconnect Drive':cloudMessage?'Check sync':'Cloud & sync'
 }
@@ -3144,4 +3364,4 @@ async function ipadBookBytes(book){
  return bytes.buffer
 }
 
-start()
+await initSpaces();start()
