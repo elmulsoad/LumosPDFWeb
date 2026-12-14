@@ -2558,6 +2558,7 @@ async function mirrorDownload(e,bytes){
    if(!window.LumosAndroid.downloaded(e.id,e.title))throw Error('Download copy failed')
   }else if(desktopUI)await nativeCall('downloaded',{id:e.id,title:e.title})
   else if(ipadUI){
+   if(!navigator.storage?.getDirectory)return await cacheDownload(e,bytes)
    const root=await navigator.storage.getDirectory()
    const folder=await root.getDirectoryHandle('LumosPDF',{create:true})
    const file=await folder.getFileHandle(e.id+'.pdf',{create:true})
@@ -2572,7 +2573,15 @@ async function mirrorDownload(e,bytes){
     finally{worker.terminate();URL.revokeObjectURL(url)}
    }
   }
- }catch{toast('Saved in the library. Could not create the extra LumosPDF copy.')}
+ }catch{
+  if(ipadUI){try{await cacheDownload(e,bytes);return}catch{}}
+  toast('Saved in the library. Could not create the extra LumosPDF copy.')
+ }
+}
+// Older WebKit builds use a private cache instead of exposing a filesystem.
+async function cacheDownload(e,bytes){
+ const folder=await caches.open('LumosPDF')
+ await folder.put(new URL('./LumosPDF/'+e.id+'.pdf',location.href),new Response(bytes,{headers:{'Content-Type':'application/pdf'}}))
 }
 function collectionPath(id){
  const seen=new Set(),names=[]
