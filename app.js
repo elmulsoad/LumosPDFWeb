@@ -24,7 +24,11 @@ const button=(t,f)=>el('button',t,f)
 function toast(t){$('#toast').hidden=false;$('#toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,3800)}
 window.onunhandledrejection=e=>toast(e.reason.message||'Could not save changes')
 const ipadUI=document.documentElement.hasAttribute('data-ipad')
-const androidUI=ipadUI||!!window.LumosAndroid||/Android/i.test(navigator.userAgent)
+const desktopUI=!!window.lumos&&!ipadUI,wideTabs=desktopUI||ipadUI
+const parents=new Map()
+const androidUI=desktopUI||ipadUI||!!window.LumosAndroid||/Android/i.test(navigator.userAgent)
+if(wideTabs)document.documentElement.classList.add('wideTabs')
+if(desktopUI)document.documentElement.classList.add('desktopUI')
 if(androidUI)document.documentElement.classList.add('androidReader')
 const installed=Boolean(window.LumosAndroid||window.lumos)
 async function api(path,body){
@@ -38,7 +42,7 @@ function apply(e){
  const b=books.get(e.id)
  switch(e.type){
  case 'book':books.set(e.id,{...e,page:1,lists:new Set(),marks:new Map()});break
- case 'list':lists.set(e.id,e.title);break
+ case 'list':lists.set(e.id,e.title);parents.set(e.id,e.parent||'');break
  case 'member':if(e.on)b.lists.add(e.list);else b.lists.delete(e.list);break
  case 'page':b.page=e.page;break
  case 'erase':b.marks.delete(e.mark);break
@@ -49,7 +53,7 @@ async function sync(){
  let changed=false
  for(const row of events)if(row.seq>seq){const event=JSON.parse(row.payload);delete event._stamp;apply(event);seq=row.seq;changed=true}
  $('#status').textContent=installed?'● On device':'● Connected'
- if(changed){draw();if(!collectionMenu.hidden)listCollections();if(current){await applyNative(opened.get(current.id));if(current)overlay()}}
+ if(changed){if(!current)draw();if(!collectionMenu.hidden)listCollections();if(current){await applyNative(opened.get(current.id));if(current)overlay()}}
 }
 async function start(){
  try{await sync()}catch(e){if($('#login').hidden)toast(installed?'Could not open local library. '+e.message:'Cannot reach the library. Reload to retry.');return}
@@ -59,12 +63,14 @@ async function start(){
 $('#signin').onsubmit=async e=>{e.preventDefault();await api('login',$('#key').value.trim());$('#key').value='';await start()}
 $('#logout').onclick=async()=>{await api('logout','');location.reload()}
 function draw(){
+ document.getElementById('recentSection')?.remove()
+ librarySections()
  const nav=$('#lists'),grid=$('#grid'),title=lists.get(active)||'All PDFs'
  nav.replaceChildren();grid.replaceChildren()
  for(const [id,t] of [['','All PDFs'],...lists]){
- const n=button(t,()=>{active=id;$('#search').value='';draw()});n.classList.toggle('on',id===active);nav.append(n)}
+ const n=button(id?collectionPath(id):t,()=>{active=id;$('#search').value='';draw()});n.classList.toggle('on',id===active);nav.append(n)}
  $('#title').textContent=title
- const results=[...books.values()].reverse().filter(b=>(!active||b.lists.has(active))&&b.title.toLowerCase().includes($('#search').value.toLowerCase()))
+ const results=[...books.values()].reverse().filter(b=>(!active||[...b.lists].some(id=>includesList(id,active)))&&b.title.toLowerCase().includes($('#search').value.toLowerCase()))
  $('#count').textContent=results.length+' PDF'+(results.length===1?'':'s')
  if(!results.length){const empty=el('section','');empty.id='empty'
  empty.append(el('h2',$('#search').value?'No matching PDFs':active?'Build this collection':'Start your library'),el('p',$('#search').value?'Try a different title.':active?'Open All PDFs and choose Add to collection beside a PDF, or add a new file here.':'Add a PDF, then organize it into as many collections as you like.'))
@@ -86,8 +92,8 @@ function promptText(title,max,fn){
  ok.className='primary';box.append(field,ok);field.focus()
  if(max<100)field.onkeydown=e=>{if(e.key==='Enter')ok.click()}
 }
-function newList(b){promptText('New collection',80,async title=>{
- const id=uuid();await save({type:'list',id,title})
+function newList(b,parent=''){promptText('New collection',80,async title=>{
+ const id=uuid();await save({type:'list',id,title,parent})
  if(b)await save({type:'member',id:b.id,list:id,on:true});else{active=id;$('#search').value='';draw()}
 })}
 $('#newlist').onclick=()=>newList()
@@ -96,7 +102,7 @@ function organize(b){
  for(const [list,t] of lists){
  const input=el('input','');input.type='checkbox';input.checked=b.lists.has(list)
  input.onchange=async()=>{input.disabled=true;try{await save({type:'member',id:b.id,list,on:input.checked})}finally{input.checked=b.lists.has(list);input.disabled=false}}
- const label=el('label','');label.append(input,document.createTextNode(t));box.append(label)}
+ const label=el('label','');label.append(input,document.createTextNode(collectionPath(list)));box.append(label)}
  box.append(button('＋ New collection',()=>newList(b)))
 }
 const browserSources=new Map(),pickedFiles=new WeakMap()
@@ -129,7 +135,8 @@ const options=data=>({data,cMapUrl:'./vendor/cmaps/',cMapPacked:true,standardFon
 $('#files').onchange=async e=>{
  const files=[...e.target.files],list=active;e.target.value='';$('#add').disabled=true
  const failures=[]
- for(const file of files)try{
+ for(const [i,file] of files.entries())try{
+ if(files.length>1)$('#add').textContent=(i+1)+'/'+files.length
  if(file.size>128*1024*1024)throw Error('128 MB limit')
  const check=pdf.getDocument(options(await file.arrayBuffer()));try{await check.promise}finally{await check.destroy()}
  const id=await api('pdf?title='+encodeURIComponent(file.name.replace(/\.pdf$/i,'')),file)
@@ -137,7 +144,7 @@ $('#files').onchange=async e=>{
  if(list)await save({type:'member',id,list,on:true})
  await sync()
  }catch(err){failures.push(file.name+' — '+err.message)}
- $('#add').disabled=false;$('#search').value='';draw()
+ $('#add').textContent='＋ Add PDFs';$('#add').disabled=false;$('#search').value='';draw()
  if(failures.length)modal('Import failed').append(el('p',failures.join(' • ')))
 }
 
@@ -422,19 +429,37 @@ let menuColor=null
 const menu=el('div','');menu.id='selectionMenu';menu.hidden=true;menu.setAttribute('aria-label','Text annotation options')
 document.body.append(menu)
 let selected=null,touchTimer,lastPointer=''
-function hideMenu(){clearPicked();menu.hidden=true;menuColor=null;selected=null;clearTimeout(touchTimer)}
+let paletteTimer,fadeTimer,holdUntil=0
+function holdPalette(){
+ clearTimeout(touchTimer);clearTimeout(paletteTimer);clearTimeout(fadeTimer)
+ holdUntil=performance.now()+4500
+ menu.style.opacity='1'
+ paletteTimer=setTimeout(()=>{
+  if(menu.hidden||colorDialog.open)return
+  menu.style.opacity='0'
+  fadeTimer=setTimeout(()=>hideMenu(),450)
+ },4500)
+}
+menu.addEventListener('pointerdown',()=>{if(holdUntil)holdPalette()})
+function hideMenu(){clearTimeout(paletteTimer);clearTimeout(fadeTimer);holdUntil=0;menu.style.opacity='';clearPicked();menu.hidden=true;menuColor=null;selected=null;clearTimeout(touchTimer)}
 function readSelection(){
  const s=getSelection(),words=(s.anchorNode?.nodeType===1?s.anchorNode:s.anchorNode?.parentElement)?.closest('.words')||$('#words')
  if(!words||!current||writing||marker||!s.rangeCount||s.isCollapsed||!words.contains(s.anchorNode)||!words.contains(s.focusNode)||!s.toString().trim())return
  const range=s.getRangeAt(0),bounds=words.getBoundingClientRect(),parts=[],chunks=[]
  if(!bounds.width||!bounds.height)return
- for(const node of words.querySelectorAll('span[data-run]')){
+ const runs=words.querySelectorAll('span[data-run]')
+ const first=range.startContainer.parentElement?.closest('[data-run]'),lastNode=range.endContainer.parentElement?.closest('[data-run]')
+ const startIndex=first&&runs[+first.dataset.run]===first?+first.dataset.run:0
+ const endIndex=lastNode&&runs[+lastNode.dataset.run]===lastNode?+lastNode.dataset.run:runs.length-1
+ const r=document.createRange()
+ for(let index=startIndex;index<=endIndex;index++){
+ const node=runs[index]
  if(!range.intersectsNode(node))continue
- const r=document.createRange(),t=node.firstChild
+ const t=node.firstChild
  if(!t)continue
  r.setStart(t,t===range.startContainer?range.startOffset:0)
  r.setEnd(t,t===range.endContainer?range.endOffset:t.length)
- if(r.collapsed)continue
+ if(r.collapsed||!r.toString().trim()&&!androidUI)continue
  if(androidUI)chunks.push(r.toString()+(node.nextSibling?.nodeName==='BR'?'\n':''))
  for(const box of r.getClientRects()){
  const x=clamp((box.left-bounds.left)/bounds.width),y=clamp((box.top-bounds.top)/bounds.height)
@@ -569,16 +594,16 @@ document.addEventListener('pointerdown',e=>{
  lastPointer=e.pointerType;hideMenu()
 },true)
 document.addEventListener('selectionchange',()=>{
- if(lastPointer!=='touch'||!current||marker)return
+ if(lastPointer!=='touch'||!current||marker||holdUntil>performance.now())return
  clearTimeout(touchTimer)
  if(textTool){clearTimeout(touchApply);touchApply=setTimeout(applyTextTool,androidUI?1100:650);return}
  touchTimer=setTimeout(()=>{
  const data=readSelection()
  if(data)showMenu(data,data.bounds.left,data.bounds.bottom+(androidUI?42:20))
- else hideMenu()
+ else if(performance.now()>=holdUntil)hideMenu()
  },350)
 })
-$('#scroll').addEventListener('scroll',hideMenu)
+$('#scroll').addEventListener('scroll',()=>{if(performance.now()>=holdUntil)hideMenu()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideMenu()})
 $('#marker').onclick=()=>{if(picking)setMarker(false);else markWith('Highlight')}
 
@@ -591,6 +616,152 @@ function showLayout(){
  layout.textContent=list?'▦  Grid view':'☰  List view'
 }
 showLayout()
+
+// Pen is activated only by the toolbar. Pencil contacts follow the selected tool.
+function ipadBrush(){
+ return ['Pen','Pencil','Marker'].includes(localStorage.inkBrush)?localStorage.inkBrush:'Pen'
+}
+function inkSetting(name,initial){
+ const value=Number(localStorage.getItem(name)??initial)
+ return Number.isFinite(value)?Math.max(0,Math.min(100,value)):initial
+}
+function inkPanelOptions(){
+ const selected=ipadBrush(),strip=el('div','')
+ strip.className='brushStrip'
+ const preview=svgNode('svg'),line=svgNode('path')
+ preview.setAttribute('viewBox','0 0 280 38')
+ preview.setAttribute('class','inkPreview')
+ preview.setAttribute('aria-hidden','true')
+ preview.append(line)
+ line.setAttribute('stroke',penColor)
+ line.setAttribute('stroke-linecap','round')
+ line.setAttribute('stroke-width',penSize*1.7)
+ line.setAttribute('fill','none')
+ function redraw(){
+  line.setAttribute('stroke-opacity',Math.max(5,inkSetting('inkOpacity',100))/100)
+  const strength=1
+  const samples=[]
+  for(let i=0;i<=130;i++){
+   const x=10+2*i
+   const y=19+Math.sin(i*.154)*11*Math.sin(Math.PI*i/130)+Math.sin(i*1.87)*2.8*(1-strength)
+   samples.push(x,y)
+  }
+  line.setAttribute('d',ipadCurve(samples,10000,10000))
+ }
+ for(const [label,width,opacity,stability] of [['Pen',1.5,100,68],['Pencil',1,100,100],['Marker',5,100,100]]){
+  const b=button(label,()=>{
+   localStorage['brushSettings'+selected]=JSON.stringify([penSize,inkSetting('inkOpacity',100),100])
+   let values
+   try{values=JSON.parse(localStorage.getItem('brushSettings'+label))}catch{}
+   penSize=penSizes.includes(values?.[0])?values[0]:width
+   localStorage.penSize=penSize
+   localStorage.inkBrush=label
+   localStorage.inkOpacity=values?.[1]??opacity
+   
+   penUI()
+  })
+  const svg=svgNode('svg'),tip=svgNode('path')
+  svg.setAttribute('viewBox','0 0 40 32')
+  svg.setAttribute('aria-hidden','true')
+  tip.setAttribute('d',label==='Pen'?'M12 32V17L17 8H23L28 17V32ZM18 8L20 2L22 8M12 19H28':label==='Pencil'?'M13 32V15L20 2L27 15V32M13 15H27M17 15V32M23 15V32M18 7H22':'M10 32V18L13 14V8L27 3V14L30 18V32M13 14H27M10 21H30')
+  tip.setAttribute('fill','none');tip.setAttribute('stroke','currentColor')
+  tip.setAttribute('stroke-width','1.6');tip.setAttribute('stroke-linejoin','round')
+  svg.append(tip)
+  const band=svgNode('rect')
+  for(const [k,v] of Object.entries({x:label==='Marker'?10:13,y:24,width:label==='Marker'?20:14,height:6,fill:penColor}))band.setAttribute(k,v)
+  svg.append(band);b.prepend(svg);b.setAttribute('aria-pressed',String(selected===label))
+  strip.append(b)
+ }
+ penPanel.prepend(strip,preview)
+ for(const [key,title,initial,min] of [['inkOpacity','Opacity',100,5]]){
+  const row=el('label',title),slider=el('input',''),value=el('output','')
+  slider.type='range';slider.min=min;slider.max=100;slider.value=inkSetting(key,initial)
+  slider.ariaLabel=title
+  value.textContent=slider.value+'%'
+  slider.oninput=()=>{localStorage[key]=slider.value;value.textContent=slider.value+'%';redraw()}
+  row.append(slider,value);penPanel.append(row)
+ }
+ redraw()
+ for(const [key,label] of [['fingerInk','Draw with finger'],['pencilPressure','Pencil pressure · per stroke']]){
+  if(!ipadUI&&key==='fingerInk')continue
+  const row=el('label',''),input=el('input','')
+  input.type='checkbox';input.checked=localStorage[key]==='on'
+  input.onchange=()=>localStorage[key]=input.checked?'on':'off'
+  row.append(input,document.createTextNode(label));penPanel.append(row)
+ }
+}
+
+// Use the same midpoint spline while writing, after pen-up, and when exporting.
+function ipadCurve(pts,w,h,state={}){
+ if(pts.length<2)return ''
+ const X=i=>Math.round(pts[i]*w/10)/1000,Y=i=>Math.round(pts[i+1]*h/10)/1000
+ state.d??='M '+X(0)+' '+Y(0)
+ state.cursor??=2
+ for(;state.cursor<pts.length;state.cursor+=2){
+  const i=state.cursor
+  state.d+=' Q '+X(i-2)+' '+Y(i-2)+' '+(X(i-2)+X(i))/2+' '+(Y(i-2)+Y(i))/2
+ }
+ return state.d+(pts.length===2?' l 0.01 0':' L '+X(pts.length-2)+' '+Y(pts.length-2))
+}
+function samplePencil(e){
+ const s=stroke,{m,bounds:b}=s,pts=m.points
+ s.usePressure??=localStorage.pencilPressure==='on'
+ s.stability=1
+ const events=e.getCoalescedEvents?.()||[]
+ for(let i=0;i<=events.length;i++){
+  const t=events[i]||e
+  const x=t.clientX-b.left,y=t.clientY-b.top
+  if(t.pressure>0&&s.usePressure){
+   s.pressure=Math.max(s.pressure||0,t.pressure)
+   const target=penSize*(.55+s.pressure)
+   m.weight=penSizes.reduce((a,b)=>Math.abs(b-target)<Math.abs(a-target)?b:a)
+   s.path.setAttribute('stroke-width',m.weight)
+  }
+  const last=s.raw,end=i===events.length&&e.type==='pointerup'
+  if(last&&last.x===x&&last.y===y&&!end)continue
+  const dt=last?Math.min(40,Math.max(1,t.timeStamp-last.time)):1
+  s.raw={x,y,time:t.timeStamp}
+  // Low-pass velocity independently of position to avoid chasing slow hand tremor.
+  const v=1-Math.exp(-dt/24)
+  s.vx=(s.vx||0)*(1-v)+(last?(x-last.x)/dt*v:0)
+  s.vy=(s.vy||0)*(1-v)+(last?(y-last.y)/dt*v:0)
+  const speed=Math.hypot(s.vx,s.vy)
+  const tau=24/(1+speed*7)+1.5
+  const alpha=!last||end||!tau?1:1-Math.exp(-dt/tau)
+  s.fx=last?s.fx+(x-s.fx)*alpha:x
+  s.fy=last?s.fy+(y-s.fy)*alpha:y
+  const u=Math.round(10000*clamp(s.fx/b.width)),w=Math.round(10000*clamp(s.fy/b.height))
+  if(pts.at(-2)===u&&pts.at(-1)===w)continue
+  if(!end&&pts.length&&Math.hypot((u-pts.at(-2))*b.width,(w-pts.at(-1))*b.height)<10000*(.28+s.stability*1.35))continue
+  pts.push(u,w)
+ }
+ if(!frame)frame=requestAnimationFrame(()=>{
+  frame=0
+  if(stroke!==s)return
+  let path=ipadCurve(pts,paper.width,paper.height,s)
+  // Extend the preview by a few pixels only. The prediction never enters the saved stroke.
+  const speed=Math.hypot(s.vx,s.vy)
+  if(speed>.07){
+   const lead=Math.min(5,3/speed)
+   path+=' L '+clamp((s.fx+s.vx*lead)/b.width)*paper.width+' '+clamp((s.fy+s.vy*lead)/b.height)*paper.height
+  }
+  s.path.setAttribute('d',path)
+ })
+}
+function finishPencilPoints(m){
+ // Preserve corners and the final endpoint when fitting long handwriting into the shared event format.
+ let p=m.points
+ while(p.length>2800){
+  const next=p.slice(0,2)
+  for(let i=2;i+3<p.length-2;i+=4){
+   const bend=j=>Math.abs((p[j]-p[j-2])*(p[j+3]-p[j+1])-(p[j+1]-p[j-1])*(p[j+2]-p[j]))
+   const j=bend(i)>bend(i+2)?i:i+2
+   next.push(p[j],p[j+1])
+  }
+  next.push(...p.slice(-2));p=next
+ }
+ m.points=p
+}
 
 // Handwriting uses page-relative coordinates, independent of screen resolution.
 const svgNode=tag=>document.createElementNS('http://www.w3.org/2000/svg',tag)
@@ -628,7 +799,7 @@ function penUI(){
  const more=button('More colors…',()=>moreColors(penColor,c=>{penColor=c;localStorage.penColor=c;if(fullState&&!writing)setWriting(true);penUI();if(fullState){penPanel.hidden=false;eraseModes.hidden=false;showDrawingState()}}))
  more.className='moreColors';more.style.setProperty('--chosen',penColor)
  penPanel.append(el('b','Pen color'),swatches,more,el('b','Stroke width (pt)'),sizes)
- if(ipadUI)ipadPenOptions()
+ inkPanelOptions()
 }
 function setWriting(on){
  setMarker(false);writing=on
@@ -675,7 +846,7 @@ function redrawInk(strokes,paper,page){
  }
 }
 function samplePen(e){
- if(ipadUI)return samplePencil(e)
+ if(installed)return samplePencil(e)
  const {bounds,m}=stroke,pts=m.points
  const samples=e.getCoalescedEvents?.()
  for(const t of samples?.length?samples:[e]){
@@ -696,7 +867,7 @@ function cancelPen(){
 async function finishPen(){
  const {m,path}=stroke
  if(frame){cancelAnimationFrame(frame);frame=0}
- if(ipadUI)finishPencilPoints(m)
+ if(installed)finishPencilPoints(m)
  trace(path,m.points);stroke=null;$('#reader').classList.remove('writingNow')
  saving.set(m.mark,m)
  
@@ -708,7 +879,7 @@ function beginPen(layer,e){
  if(gesture||!writing||stroke||e.button!==0||!e.isPrimary)return
  e.preventDefault();layer.setPointerCapture(e.pointerId)
  const m={id:current.id,type:'highlight',style:'Pen',mark:uuid(),page,weight:penSize,color:penColor,rect:[0,0,0,0],points:[]}
- if(ipadUI){m.inkCurve=1;m.inkOpacity=Math.max(5,inkSetting('inkOpacity',100))/100}
+ if(installed){m.inkCurve=1;m.inkOpacity=Math.max(5,inkSetting('inkOpacity',100))/100}
  stroke={pencil:ipadUI&&e.pointerType==='pen',m,path:inkPath(m),pointer:e.pointerId,bounds:layer.getBoundingClientRect()}
  strokes.append(stroke.path);$('#reader').classList.add('writingNow');samplePen(e)
 }
@@ -786,7 +957,7 @@ document.addEventListener('keydown',e=>{
  
  if(['+','=','-','0'].includes(key)){e.preventDefault();if(key==='0')$('#zoom').click();else zoomTo(scale+(key==='-'?-.25:.25))}
 })
-function inkCurve(m,points,w,h){return ipadUI&&m?.inkCurve===1?ipadCurve(points,w,h):smooth(points,w,h)}
+function inkCurve(m,points,w,h){return m?.inkCurve===1?ipadCurve(points,w,h):smooth(points,w,h)}
 function smooth(points,w,h){
  const a=[]
  for(let i=0;i<points.length;i+=2){
@@ -827,11 +998,18 @@ function smooth(points,w,h){
  }
  return d
 }
+async function saveLibrary(){
+ if(!current||!finishTyping())return
+ finishComment()
+ if(stroke)await finishPen()
+ await pendingEdit;await sync()
+ toast('Saved to Lumos')
+}
 let exporting=false
 document.addEventListener('keydown',e=>{
  if(!current||dialog.open||colorDialog.open||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='s')return
  e.preventDefault();e.stopPropagation()
- if(!e.repeat)exportMarked(e.shiftKey)
+ if(!e.repeat)e.shiftKey?exportMarked(true):saveLibrary()
 },true)
 async function exportMarked(asCopy=false){
  if(exporting||!current||!finishTyping())return
@@ -1048,7 +1226,7 @@ function anchorAt(x,y){
 function zoomTo(z,at){
  if(!activeSlot||stroke||drag||editor)return
  const anchor=at||anchorAt();manualUntil=performance.now()+350
- scale=Math.min(4,Math.max(.25,Math.round(z*100)/100));metrics()
+ scale=Math.min(4,Math.max(.25,Math.round(z*1000)/1000));metrics()
  clearTimeout(zoomTimer)
  for(const s of slots){
  if(s.ready){s.words.style.transformOrigin='top left';s.words.style.transform='scale('+scale/(s.oldScale||Number(s.dataset.scale)||1)+')'}
@@ -1056,7 +1234,7 @@ function zoomTo(z,at){
  }
  const s=slots[continuous?anchor.n-1:0]||activeSlot
  scroller.scrollTo(s.offsetLeft+anchor.fx*s.px-anchor.x,s.offsetTop+anchor.fy*s.offsetHeight-anchor.y)
- zoomTimer=setTimeout(()=>{if(!gesture&&!stroke&&!drag&&!editor)render(anchor)},150)
+ zoomTimer=setTimeout(()=>{if(!gesture&&!stroke&&!drag&&!editor)refreshZoom()},170)
 }
 $('#prev').onclick=()=>go(page-1);$('#next').onclick=()=>go(page+1);$('#page').onchange=e=>go(+e.target.value)
 $('#minus').onclick=()=>zoomTo(scale-.25);$('#plus').onclick=()=>zoomTo(scale+.25)
@@ -1067,6 +1245,14 @@ scroller.addEventListener('wheel',e=>{
  if(!e.ctrlKey&&!e.metaKey)return
  e.preventDefault();if(activeSlot)zoomTo(scale*Math.exp(-e.deltaY*.005),anchorAt(e.clientX,e.clientY))
 },{passive:false})
+let pinchFrame=0,pinchTarget
+function refreshZoom(){
+ for(const s of visibleSlots){
+  if(!s.ready||s.oldScale===scale||!s.isConnected)continue
+  if(!getSelection().isCollapsed&&s.words.contains(getSelection().anchorNode))continue
+  s.promise=null;s.job?.cancel();loadSlot(s)
+ }
+}
 function pinchInfo(t){
  const [a,b]=t
  return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
@@ -1085,7 +1271,7 @@ scroller.addEventListener('touchmove',e=>{
 },{passive:false})
 function endGesture(e){
  if(!gesture||e.touches.length>=2)return
- const a=gesture.anchor;gesture=null;clearTimeout(zoomTimer);render(a)
+ cancelAnimationFrame(pinchFrame);pinchFrame=0;if(pinchTarget)zoomTo(pinchTarget.z,pinchTarget.anchor);pinchTarget=null;gesture=null;clearTimeout(zoomTimer);refreshZoom()
 }
 scroller.addEventListener('touchend',endGesture);scroller.addEventListener('touchcancel',endGesture)
 function switchMode(){
@@ -1139,6 +1325,7 @@ topBar.append(uiSwitches[0],fold)
 $('#library article header').append(uiSwitches[1])
 $('#login').append(uiSwitches[2])
 function themeUI(){
+ if(!localStorage.lumosUI)localStorage.lumosUI='dark'
  const dark=localStorage.lumosUI==='dark'
  document.documentElement.classList.toggle('darkUI',dark)
  for(const b of uiSwitches){
@@ -1200,7 +1387,7 @@ async function openBook(b){
  toast('Showing the original PDF. Synced text edits could not load: '+err.message)
 }
  parkBook()
- current=b;doc=t.doc;task=t.task;page=t.page;scale=t.scale;fitPage=t.fitPage
+ rememberBook(b);current=b;doc=t.doc;task=t.task;page=t.page;scale=t.scale;fitPage=t.fitPage
  $('#name').textContent=b.title;$('#pages').textContent='/ '+doc.numPages;$('#page').max=doc.numPages
  $('#library').hidden=true;$('#reader').hidden=false
  drawTabs();updateFind(t.find);$('#marks').textContent='Annotations ('+b.marks.size+')'
@@ -1395,7 +1582,7 @@ function reflowDisplay(){
  })
 }
 async function enterDisplay(){
- if(androidUI||!current||fullState)return
+ if((androidUI&&!desktopUI)||!current||fullState)return
  if(dialog.open)close()
  clearTimeout(restoreTimer);restoreAnchor=null
  if(eraseMode)setMarker(false);const state={scale,fitPage,anchor:displayAnchor(),entering:true}
@@ -1512,6 +1699,7 @@ function labelFor(m){
  return m.type==='note'?(m.kind==='bookmark'?'Bookmark':m.kind==='comment'?'Comment':'Note'):m.style==='Pen'?'Ink':m.style==='Strike'?'Strikethrough':m.style||'Highlight'
 }
 function changeColor(m,c){
+ if(['Highlight','Underline','Strike'].includes(m.style)){rememberColor(m.style,c);updateTools()}
  if(current?.marks.get(m.mark)===m&&c!==m.color)return save({...m,color:c})
 }
 function clearPicked(){
@@ -1536,6 +1724,7 @@ function pickMark(slot,m,e,hits=[m]){
  next.className='cycleMarks';menu.append(next)
  }
  menu.hidden=false
+ if(window.LumosAndroid&&m.style!=='Pen')holdPalette()
  const left=e.clientX+12+menu.offsetWidth<innerWidth?e.clientX+12:e.clientX-menu.offsetWidth-12
  menu.style.left=Math.max(6,Math.min(left,innerWidth-menu.offsetWidth-6))+'px'
  menu.style.top=Math.max(6,Math.min(e.clientY+6,innerHeight-menu.offsetHeight-6))+'px'
@@ -2059,7 +2248,7 @@ function finishComment(action='save'){
  commentEditor=null;panel.remove()
  if(action==='cancel')return
  if(action==='delete'){if(existing)save(removeEvent(mark));return}
- if(field.value.trim()&&field.value!==mark.text)save({...mark,text:field.value})
+ if(field.value.trim()&&(field.value!==mark.text||panel.dataset.moved))save({...mark,text:field.value})
 }
 async function readEmbeddedComments(slot,p,stale){
  const items=await p.getAnnotations({intent:'display'})
@@ -2077,11 +2266,16 @@ function drawComments(slot){
  slot.querySelectorAll('.commentPin').forEach(n=>n.remove())
  for(const mark of [...(slot.embeddedComments||[]),...current.marks.values()]){
  if(mark.page!==slot.num||mark.kind!=='comment')continue
- const pin=button('',()=>openComment(slot,mark,true))
+ const pin=button('',()=>{if(pin.dragged){pin.dragged=false;return}openComment(slot,mark,true)})
  pin.className='commentPin';pin.dataset.mark=mark.mark
  pin.title=pin.ariaLabel='Open comment';pin.append(icon('comment'))
  pin.style.left='clamp(11px,'+mark.x*100+'%,100% - 11px)';pin.style.top='clamp(11px,'+mark.y*100+'%,100% - 11px)'
  pin.style.background=safeColor(mark)
+ if(!mark.embedded)commentDrag(pin,(dx,dy,done)=>{
+ const r=slot.getBoundingClientRect(),x=clamp(mark.x+dx/r.width),y=clamp(mark.y+dy/r.height)
+ pin.style.left=x*100+'%';pin.style.top=y*100+'%'
+ if(done){pin.dragged=true;save({...mark,x,y})}
+ })
  pin.onpointerdown=e=>e.stopPropagation()
  pin.addEventListener('click',e=>e.stopPropagation())
  slot.append(pin)
@@ -2093,11 +2287,12 @@ function positionComment(){
  const r=slot.getBoundingClientRect(),x=r.left+r.width*mark.x,y=r.top+r.height*mark.y
  const view=window.visualViewport
  const bottom=(view?.height||innerHeight)+(view?.offsetTop||0)
- panel.style.left=Math.max(5,Math.min(innerWidth-panel.offsetWidth-5,x-14))+'px'
- panel.style.top=Math.max(5,Math.min(bottom-panel.offsetHeight-5,y+panel.offsetHeight+20>bottom?y-panel.offsetHeight-14:y+14))+'px'
+ panel.style.left=Math.max(5,Math.min(innerWidth-panel.offsetWidth-5,Number.isFinite(mark.boxX)?r.left+r.width*mark.boxX:x-14))+'px'
+ panel.style.top=Math.max(5,Math.min(bottom-panel.offsetHeight-5,Number.isFinite(mark.boxY)?r.top+r.height*mark.boxY:y+panel.offsetHeight+20>bottom?y-panel.offsetHeight-14:y+14))+'px'
 }
 function openComment(slot,mark,existing){
  finishComment()
+ mark={...mark}
  const panel=el('div',''),field=el('textarea',''),controls=el('div','')
  panel.id='commentBox';field.placeholder='Write a comment…';field.ariaLabel='Comment'
  field.value=mark.text;field.maxLength=2000
@@ -2106,7 +2301,13 @@ function openComment(slot,mark,existing){
  else if(existing)controls.append(button('Delete',()=>finishComment('delete')))
  if(!mark.embedded)controls.append(button('Cancel',()=>finishComment('cancel')))
  controls.append(button(mark.embedded?'Close':'Done',()=>finishComment()))
- panel.append(field,controls);readerRoot.append(panel)
+ const grip=el('header','⠿  Comment');grip.title='Drag to reposition'
+ commentDrag(grip,(dx,dy,done,start)=>{
+  const r=slot.getBoundingClientRect()
+  mark.boxX=(start.left+dx-r.left)/r.width;mark.boxY=(start.top+dy-r.top)/r.height
+  panel.dataset.moved='1';positionComment()
+ },panel)
+ panel.append(grip,field,controls);readerRoot.append(panel)
  field.onkeydown=e=>{
  if(e.isComposing)return
  if(e.key==='Escape'||(e.key==='Enter'&&(e.ctrlKey||e.metaKey))){
@@ -2133,11 +2334,34 @@ scroller.addEventListener('scroll',()=>finishComment())
 window.visualViewport?.addEventListener('resize',positionComment)
 window.addEventListener('resize',positionComment)
 
+function commentDrag(node,move,target=node){
+ node.style.touchAction='none'
+ node.addEventListener('pointerdown',e=>{
+ if(e.button!==0||!e.isPrimary)return
+ const rect=target.getBoundingClientRect()
+ node.setPointerCapture(e.pointerId)
+ let moved=false
+ function drag(t){
+  if(t.pointerId!==e.pointerId)return
+  const dx=t.clientX-e.clientX,dy=t.clientY-e.clientY
+  if(!moved&&Math.hypot(dx,dy)<4)return
+  moved=true;move(dx,dy,t.type==='pointerup',rect)
+ }
+ function stop(t){
+  if(t.pointerId!==e.pointerId)return
+  drag(t)
+  node.removeEventListener('pointermove',drag);node.removeEventListener('pointerup',stop);node.removeEventListener('pointercancel',stop)
+ }
+ node.addEventListener('pointermove',drag);node.addEventListener('pointerup',stop);node.addEventListener('pointercancel',stop)
+ })
+}
+
 // The Android reader shares document commands and annotation state with desktop.
 async function phoneText(content,viewport,words){
  const inner=el('div','');inner.className='pdfText'
  words.replaceChildren(inner)
  const layer=new pdf.TextLayer({textContentSource:content,container:inner,viewport})
+ inner.style.setProperty('--total-scale-factor',viewport.scale*(viewport.userUnit||1))
  await layer.render()
  const sideways=viewport.rotation%180!==0
  inner.style.width=(sideways?viewport.height:viewport.width)+'px'
@@ -2220,6 +2444,7 @@ function phoneMarkup(id){
  const x=anchor.getBoundingClientRect().left
  markupPanel.style.left=Math.max(6,Math.min(x-30,innerWidth-markupPanel.offsetWidth-6))+'px'
 }
+let tapZoom=0
 function phoneZoom(){
  let last=null,down=null
  const allowed=e=>current&&activeSlot&&!gesture&&!writing&&!eraseMode&&!marker&&!textTool&&!editor&&!typingMode&&!commentMode&&!commentEditor&&!dialog.open&&
@@ -2233,7 +2458,15 @@ function phoneZoom(){
  const samples=[...activeSlot.words.querySelectorAll('span[data-run]')].filter(n=>n.textContent.trim().length>1).slice(0,80)
  const heights=samples.map(n=>n.getBoundingClientRect().height/scale).filter(h=>h>1).sort((a,b)=>a-b)
  const typical=heights[Math.floor(heights.length/2)]||10
- zoomTo(reset?1:Math.min(3,Math.max(2,16/typical)),anchor)
+ const target=reset?1:Math.min(3,Math.max(2,16/typical)),from=scale,start=performance.now(),source=doc
+ cancelAnimationFrame(tapZoom)
+ function step(now){
+  if(source!==doc||gesture||!current)return
+  const t=clamp((now-start)/220)
+  zoomTo(from+(target-from)*(1-(1-t)**3),anchor)
+  if(t<1)tapZoom=requestAnimationFrame(step)
+ }
+ tapZoom=requestAnimationFrame(step)
  }
  scroller.addEventListener('pointerdown',e=>{
  if(!e.isPrimary||e.pointerType!=='touch'||!allowed(e)||!getSelection().isCollapsed){last=down=null;return}
@@ -2248,10 +2481,7 @@ function phoneZoom(){
  last=null;e.preventDefault();toggle(tap.x,tap.y)
  }else last={...tap,time:now}
  },true)
- scroller.addEventListener('dblclick',e=>{
- if(!allowed(e)||e.sourceCapabilities?.firesTouchEvents||e.pointerType==='touch')return
- e.preventDefault();toggle(e.clientX,e.clientY)
- })
+
 }
 function setupPhone(){
  Object.assign(paths,{
@@ -2293,6 +2523,105 @@ function setupPhone(){
  phoneZoom()
 }
 if(androidUI)setupPhone()
+
+// Tablet and desktop controls share the same commands as the compact Android reader.
+if(androidUI){
+for(const [id,label] of [['comment','Comment'],['type','Text'],['redo','Redo'],['browse','Pages']]){
+ const b=commands.get(id)
+ b.hidden=false;b.classList.add('ipadExtra');b.lastChild.textContent=label
+ tools.insertBefore(b,commands.get(id==='redo'||id==='browse'?'view':'undo'))
+}
+
+ if(desktopUI)topBar.insertBefore(fullButton,fold)
+ if(wideTabs)topBar.insertBefore(uiSwitches[0],fold)
+}
+const folderInput=el('input','')
+folderInput.type='file';folderInput.multiple=true;folderInput.hidden=true
+folderInput.setAttribute('webkitdirectory','')
+document.body.append(folderInput)
+folderInput.onchange=async()=>{
+ const files=Array.from(folderInput.files).filter(f=>/\.pdf$/i.test(f.name))
+ folderInput.value=''
+ if(!files.length)return toast('No PDFs found in this folder')
+ await $('#files').onchange({target:{files}})
+}
+const importAll=button('Import all PDFs',()=>{
+ if(window.LumosAndroid){window.LumosAndroid.chooseFolder();$('#files').click()}
+ else if('webkitdirectory' in folderInput)folderInput.click()
+ else $('#files').click()
+})
+importAll.id='importAll';importAll.title='Choose a folder and import PDFs from it and its subfolders'
+$('.intro').append(importAll)
+async function mirrorDownload(e,bytes){
+ try{
+  if(window.LumosAndroid){
+   if(!window.LumosAndroid.downloaded(e.id,e.title))throw Error('Download copy failed')
+  }else if(desktopUI)await nativeCall('downloaded',{id:e.id,title:e.title})
+  else if(ipadUI){
+   const root=await navigator.storage.getDirectory()
+   const folder=await root.getDirectoryHandle('LumosPDF',{create:true})
+   const file=await folder.getFileHandle(e.id+'.pdf',{create:true})
+   if(file.createWritable){
+    const out=await file.createWritable()
+    try{await out.write(bytes);await out.close()}catch(err){await out.abort().catch(()=>{});throw err}
+   }else{
+    const js='onmessage=async({data:[f,b]})=>{try{const h=await f.createSyncAccessHandle();try{h.truncate(0);if(h.write(b)!==b.length)throw Error();h.flush()}finally{h.close()}postMessage(true)}catch{postMessage(false)}}'
+    const url=URL.createObjectURL(new Blob([js],{type:'text/javascript'}))
+    const worker=new Worker(url)
+    try{await new Promise((resolve,reject)=>{worker.onmessage=e=>e.data?resolve():reject();worker.onerror=reject;worker.postMessage([file,bytes])})}
+    finally{worker.terminate();URL.revokeObjectURL(url)}
+   }
+  }
+ }catch{toast('Saved in the library. Could not create the extra LumosPDF copy.')}
+}
+function collectionPath(id){
+ const seen=new Set(),names=[]
+ while(id&&lists.has(id)&&!seen.has(id)){seen.add(id);names.unshift(lists.get(id));id=parents.get(id)}
+ return names.join(' / ')
+}
+function includesList(id,parent){
+ const seen=new Set()
+ while(id&&!seen.has(id)){if(id===parent)return true;seen.add(id);id=parents.get(id)}
+ return false
+}
+function chooseParent(id){
+ const box=modal('Move collection')
+ for(const [parent,title] of [['','Top level'],...lists]){
+  if(includesList(parent,id))continue
+  box.append(button(parent?collectionPath(parent):title,async()=>{
+   await save({type:'list',id,title:lists.get(id),parent});close()
+  }))
+ }
+}
+function recentBooks(){
+ try{return JSON.parse(localStorage.getItem('recentBooks')||'[]').map(id=>books.get(id)).filter(Boolean)}catch{return []}
+}
+function rememberBook(book){
+ localStorage.recentBooks=JSON.stringify([book.id,...recentBooks().map(b=>b.id).filter(id=>id!==book.id)].slice(0,12))
+}
+function librarySections(){
+ const nav=$('#lists'),grid=$('#grid')
+ const section=el('section','');section.id='collectionSection'
+ section.append(el('h2','Collections'),$('#newlist'))
+ const tree=el('div','');tree.className='collectionTree'
+ for(const [id] of lists){
+  const row=el('div',''),choose=button(collectionPath(id),()=>{active=id;$('#search').value='';draw()})
+  choose.classList.toggle('on',active===id)
+  const move=button('⋯',()=>chooseParent(id));move.title=move.ariaLabel='Move '+lists.get(id)
+  row.append(choose,move);tree.append(row)
+ }
+ section.append(tree)
+ if(active)section.append(button('＋ New subcollection',()=>newList(null,active)))
+ document.querySelector('#collectionSection')?.remove()
+ grid.after(section)
+ if(!active&&!$('#search').value){
+  const recent=el('section','');recent.id='recentSection';recent.append(el('h2','Recents'))
+  const row=el('div','')
+  for(const book of recentBooks()){const b=button(book.title,()=>openBook(book));b.append(el('small','Page '+book.page));row.append(b)}
+  if(!row.children.length)row.append(el('small','Recently opened PDFs will appear here.'))
+  recent.append(row);$('.intro').before(recent)
+ }
+}
 
 // Read actual glyph positions, including embedded fonts, hex strings and TJ arrays.
 // Keep the original bytes untouched and rebuild edited pages from the same source.
@@ -2420,8 +2749,8 @@ function listCollections(){
  if(!lists.size)collectionMenu.append(el('p','Create a collection in the library, then choose Add to collection beside a PDF.'))
  for(const [id,title] of lists){
  const section=el('details',''),heading=el('summary','')
- const files=[...books.values()].filter(b=>b.lists.has(id))
- heading.append(el('span',title),el('small',String(files.length)))
+ const files=[...books.values()].filter(b=>[...b.lists].some(child=>includesList(child,id)))
+ heading.append(el('span',collectionPath(id)),el('small',String(files.length)))
  section.append(heading);section.open=expandedCollections.has(id)
  section.ontoggle=()=>{if(section.isConnected){if(section.open)expandedCollections.add(id);else expandedCollections.delete(id)}}
  if(!files.length)section.append(el('p','No PDFs yet. Use Add to collection in the library.'))
@@ -2631,6 +2960,7 @@ async function reconcile(folder){
  if(hash!==e.id)throw Error('Cloud PDF checksum failed')
  if(missing)await window.lumos.put(bytes,e.title,true)
  else await localApi('pdf?title='+encodeURIComponent(e.title),bytes)
+ if(typeof mirrorDownload==='function')await mirrorDownload(e,bytes)
  }else if(!folder.files.has(file))await folder.put(file,await nativeCall('pdf',e.id),'application/pdf')
  }
  const currentLocal=await local(),changes=[]
@@ -2663,150 +2993,6 @@ async function syncCloud(provider,connect=false){
 }
 
 const ipadClient="13578863364-ea38poudrfh5quhfu8colr8tlhstu5g7.apps.googleusercontent.com"
-// Pen is activated only by the toolbar. Pencil contacts follow the selected tool.
-function ipadBrush(){
- return ['Pen','Pencil','Marker'].includes(localStorage.inkBrush)?localStorage.inkBrush:'Pen'
-}
-function inkSetting(name,initial){
- const value=Number(localStorage.getItem(name)??initial)
- return Number.isFinite(value)?Math.max(0,Math.min(100,value)):initial
-}
-function ipadPenOptions(){
- const selected=ipadBrush(),strip=el('div','')
- strip.className='brushStrip'
- const preview=svgNode('svg'),line=svgNode('path')
- preview.setAttribute('viewBox','0 0 280 38')
- preview.setAttribute('class','inkPreview')
- preview.setAttribute('aria-hidden','true')
- preview.append(line)
- line.setAttribute('stroke',penColor)
- line.setAttribute('stroke-linecap','round')
- line.setAttribute('stroke-width',penSize*1.7)
- line.setAttribute('fill','none')
- function redraw(){
-  line.setAttribute('stroke-opacity',Math.max(5,inkSetting('inkOpacity',100))/100)
-  const strength=inkSetting('inkStability',68)/100
-  const samples=[]
-  for(let i=0;i<=130;i++){
-   const x=10+2*i
-   const y=19+Math.sin(i*.154)*11*Math.sin(Math.PI*i/130)+Math.sin(i*1.87)*2.8*(1-strength)
-   samples.push(x,y)
-  }
-  line.setAttribute('d',ipadCurve(samples,10000,10000))
- }
- for(const [label,width,opacity,stability] of [['Pen',1.5,100,68],['Pencil',1,66,45],['Marker',5,35,80]]){
-  const b=button(label,()=>{
-   localStorage['brushSettings'+selected]=JSON.stringify([penSize,inkSetting('inkOpacity',100),inkSetting('inkStability',68)])
-   let values
-   try{values=JSON.parse(localStorage.getItem('brushSettings'+label))}catch{}
-   penSize=penSizes.includes(values?.[0])?values[0]:width
-   localStorage.penSize=penSize
-   localStorage.inkBrush=label
-   localStorage.inkOpacity=values?.[1]??opacity
-   localStorage.inkStability=values?.[2]??stability
-   penUI()
-  })
-  const svg=svgNode('svg'),tip=svgNode('path')
-  svg.setAttribute('viewBox','0 0 40 32')
-  svg.setAttribute('aria-hidden','true')
-  tip.setAttribute('d',label==='Pen'?'M12 32V17L17 8H23L28 17V32ZM18 8L20 2L22 8M12 19H28':label==='Pencil'?'M13 32V15L20 2L27 15V32M13 15H27M17 15V32M23 15V32M18 7H22':'M10 32V18L13 14V8L27 3V14L30 18V32M13 14H27M10 21H30')
-  tip.setAttribute('fill','none');tip.setAttribute('stroke','currentColor')
-  tip.setAttribute('stroke-width','1.6');tip.setAttribute('stroke-linejoin','round')
-  svg.append(tip)
-  const band=svgNode('rect')
-  for(const [k,v] of Object.entries({x:label==='Marker'?10:13,y:24,width:label==='Marker'?20:14,height:6,fill:penColor}))band.setAttribute(k,v)
-  svg.append(band);b.prepend(svg);b.setAttribute('aria-pressed',String(selected===label))
-  strip.append(b)
- }
- penPanel.prepend(strip,preview)
- for(const [key,title,initial,min] of [['inkOpacity','Opacity',100,5],['inkStability','Smoothing',68,0]]){
-  const row=el('label',title),slider=el('input',''),value=el('output','')
-  slider.type='range';slider.min=min;slider.max=100;slider.value=inkSetting(key,initial)
-  slider.ariaLabel=title
-  value.textContent=slider.value+'%'
-  slider.oninput=()=>{localStorage[key]=slider.value;value.textContent=slider.value+'%';redraw()}
-  row.append(slider,value);penPanel.append(row)
- }
- redraw()
- for(const [key,label] of [['fingerInk','Draw with finger'],['pencilPressure','Pencil pressure · per stroke']]){
-  const row=el('label',''),input=el('input','')
-  input.type='checkbox';input.checked=localStorage[key]==='on'
-  input.onchange=()=>localStorage[key]=input.checked?'on':'off'
-  row.append(input,document.createTextNode(label));penPanel.append(row)
- }
-}
-
-// Use the same midpoint spline while writing, after pen-up, and when exporting.
-function ipadCurve(pts,w,h,state={}){
- if(pts.length<2)return ''
- const X=i=>Math.round(pts[i]*w/10)/1000,Y=i=>Math.round(pts[i+1]*h/10)/1000
- state.d??='M '+X(0)+' '+Y(0)
- state.cursor??=2
- for(;state.cursor<pts.length;state.cursor+=2){
-  const i=state.cursor
-  state.d+=' Q '+X(i-2)+' '+Y(i-2)+' '+(X(i-2)+X(i))/2+' '+(Y(i-2)+Y(i))/2
- }
- return state.d+(pts.length===2?' l 0.01 0':' L '+X(pts.length-2)+' '+Y(pts.length-2))
-}
-function samplePencil(e){
- const s=stroke,{m,bounds:b}=s,pts=m.points
- s.usePressure??=localStorage.pencilPressure==='on'
- s.stability??=inkSetting('inkStability',68)/100
- const events=e.getCoalescedEvents?.()||[]
- for(let i=0;i<=events.length;i++){
-  const t=events[i]||e
-  const x=t.clientX-b.left,y=t.clientY-b.top
-  if(t.pressure>0&&s.usePressure){
-   s.pressure=Math.max(s.pressure||0,t.pressure)
-   const target=penSize*(.55+s.pressure)
-   m.weight=penSizes.reduce((a,b)=>Math.abs(b-target)<Math.abs(a-target)?b:a)
-   s.path.setAttribute('stroke-width',m.weight)
-  }
-  const last=s.raw,end=i===events.length&&e.type==='pointerup'
-  if(last&&last.x===x&&last.y===y&&!end)continue
-  const dt=last?Math.min(40,Math.max(1,t.timeStamp-last.time)):1
-  s.raw={x,y,time:t.timeStamp}
-  // Low-pass velocity independently of position to avoid chasing slow hand tremor.
-  const v=1-Math.exp(-dt/24)
-  s.vx=(s.vx||0)*(1-v)+(last?(x-last.x)/dt*v:0)
-  s.vy=(s.vy||0)*(1-v)+(last?(y-last.y)/dt*v:0)
-  const speed=Math.hypot(s.vx,s.vy)
-  const tau=s.stability*(21/(1+speed*6)+1.5)
-  const alpha=!last||end||!tau?1:1-Math.exp(-dt/tau)
-  s.fx=last?s.fx+(x-s.fx)*alpha:x
-  s.fy=last?s.fy+(y-s.fy)*alpha:y
-  const u=Math.round(10000*clamp(s.fx/b.width)),w=Math.round(10000*clamp(s.fy/b.height))
-  if(pts.at(-2)===u&&pts.at(-1)===w)continue
-  if(!end&&pts.length&&Math.hypot((u-pts.at(-2))*b.width,(w-pts.at(-1))*b.height)<10000*(.28+s.stability*1.35))continue
-  pts.push(u,w)
- }
- if(!frame)frame=requestAnimationFrame(()=>{
-  frame=0
-  if(stroke!==s)return
-  let path=ipadCurve(pts,paper.width,paper.height,s)
-  // Extend the preview by a few pixels only. The prediction never enters the saved stroke.
-  const speed=Math.hypot(s.vx,s.vy)
-  if(speed>.07){
-   const lead=Math.min(5,3/speed)
-   path+=' L '+clamp((s.fx+s.vx*lead)/b.width)*paper.width+' '+clamp((s.fy+s.vy*lead)/b.height)*paper.height
-  }
-  s.path.setAttribute('d',path)
- })
-}
-function finishPencilPoints(m){
- // Preserve corners and the final endpoint when fitting long handwriting into the shared event format.
- let p=m.points
- while(p.length>2800){
-  const next=p.slice(0,2)
-  for(let i=2;i+3<p.length-2;i+=4){
-   const bend=j=>Math.abs((p[j]-p[j-2])*(p[j+3]-p[j+1])-(p[j+1]-p[j-1])*(p[j+2]-p[j]))
-   const j=bend(i)>bend(i+2)?i:i+2
-   next.push(p[j],p[j+1])
-  }
-  next.push(...p.slice(-2));p=next
- }
- m.points=p
-}
 // Pointer capture keeps a finger drag on the same surface even across page gaps.
 const fingerPans=new Map()
 document.addEventListener('pointerdown',e=>{
@@ -2826,11 +3012,6 @@ document.addEventListener('pointermove',e=>{
 },true)
 for(const name of ['pointerup','pointercancel','lostpointercapture']){
  document.addEventListener(name,e=>fingerPans.delete(e.pointerId),true)
-}
-for(const [id,label] of [['comment','Comment'],['type','Text'],['redo','Redo'],['browse','Pages']]){
- const b=commands.get(id)
- b.hidden=false;b.classList.add('ipadExtra');b.lastChild.textContent=label
- tools.insertBefore(b,commands.get(id==='redo'||id==='browse'?'view':'undo'))
 }
 $('#savePdf').title=$('#savePdf').ariaLabel='Export annotated PDF'
 window.lumos.exportFile=({bytes,title})=>{
@@ -2854,7 +3035,7 @@ async function prepareOffline(){
    if(worker.state==='redundant'&&!registration.active)offlineLabel.textContent='Offline setup failed · reload online'
   })
   await navigator.serviceWorker.ready
-  offlineLabel.textContent='Ready offline · 1.3'
+  offlineLabel.textContent='Ready offline · 1.4'
   navigator.storage?.persist?.().catch(()=>{})
  }catch{offlineLabel.textContent='Offline setup unavailable · use HTTPS'}
 }
@@ -2917,11 +3098,16 @@ function drivePanel(){
  if(linked){
   box.append(button(cloudPrefs.autoSync==='off'?'Enable automatic sync':'Pause automatic sync',()=>{
    cloudPrefs.autoSync=cloudPrefs.autoSync==='off'?'on':'off';drivePanel()
-  }),button('Disconnect',()=>{
+  }),button('Sign out',()=>{
    if(syncing)return
    driveSession=null;cloudMessage=''
    for(const key of ['provider','driveUser','driveName','lastDigest','synced'])delete cloudPrefs[key]
    drivePanel()
+  }),button('Sign in with another account',()=>{
+   if(syncing||!confirm('Sign out of Drive? Local PDFs will remain on this iPad. You can choose another Google account and confirm before sharing this library.'))return
+   driveSession=null;cloudMessage=''
+   for(const key of ['provider','driveUser','driveName','lastDigest','synced'])delete cloudPrefs[key]
+   drivePanel();const connect=Array.from(box.querySelectorAll('button')).find(b=>b.textContent==='Connect Google Drive');if(connect&&!connect.disabled)connect.click()
   }))
  }
 }
