@@ -18,7 +18,7 @@
 const readerLicenses={"PDF.js · Apache 2.0":"\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n","pdf-lib · MIT":"MIT License\n\nCopyright (c) 2019 Andrew Dillon\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n","MuPDF.js · AGPL 3.0":"                    GNU AFFERO GENERAL PUBLIC LICENSE\n                       Version 3, 19 November 2007\n\n Copyright (C) 2007 Free Software Foundation, Inc. <http://fsf.org/>\n Everyone is permitted to copy and distribute verbatim copies\n of this license document, but changing it is not allowed.\n\n                            Preamble\n\n  The GNU Affero General Public License is a free, copyleft license for\nsoftware and other kinds of works, specifically designed to ensure\ncooperation with the community in the case of network server software.\n\n  The licenses for most software and other practical works are designed\nto take away your freedom to share and change the works.  By contrast,\nour General Public Licenses are intended to guarantee your freedom to\nshare and change all versions of a program--to make sure it remains free\nsoftware for all its users.\n\n  When we speak of free software, we are referring to freedom, not\nprice.  Our General Public Licenses are designed to make sure that you\nhave the freedom to distribute copies of free software (and charge for\nthem if you wish), that you receive source code or can get it if you\nwant it, that you can change the software or use pieces of it in new\nfree programs, and that you know you can do these things.\n\n  Developers that use our General Public Licenses protect your rights\nwith two steps: (1) assert copyright on the software, and (2) offer\nyou this License which gives you legal permission to copy, distribute\nand/or modify the software.\n\n  A secondary benefit of defending all users' freedom is that\nimprovements made in alternate versions of the program, if they\nreceive widespread use, become available for other developers to\nincorporate.  Many developers of free software are heartened and\nencouraged by the resulting cooperation.  However, in the case of\nsoftware used on network servers, this result may fail to come about.\nThe GNU General Public License permits making a modified version and\nletting the public access it on a server without ever releasing its\nsource code to the public.\n\n  The GNU Affero General Public License is designed specifically to\nensure that, in such cases, the modified source code becomes available\nto the community.  It requires the operator of a network server to\nprovide the source code of the modified version running there to the\nusers of that server.  Therefore, public use of a modified version, on\na publicly accessible server, gives the public access to the source\ncode of the modified version.\n\n  An older license, called the Affero General Public License and\npublished by Affero, was designed to accomplish similar goals.  This is\na different license, not a version of the Affero GPL, but Affero has\nreleased a new version of the Affero GPL which permits relicensing under\nthis license.\n\n  The precise terms and conditions for copying, distribution and\nmodification follow.\n\n                       TERMS AND CONDITIONS\n\n  0. Definitions.\n\n  \"This License\" refers to version 3 of the GNU Affero General Public License.\n\n  \"Copyright\" also means copyright-like laws that apply to other kinds of\nworks, such as semiconductor masks.\n\n  \"The Program\" refers to any copyrightable work licensed under this\nLicense.  Each licensee is addressed as \"you\".  \"Licensees\" and\n\"recipients\" may be individuals or organizations.\n\n  To \"modify\" a work means to copy from or adapt all or part of the work\nin a fashion requiring copyright permission, other than the making of an\nexact copy.  The resulting work is called a \"modified version\" of the\nearlier work or a work \"based on\" the earlier work.\n\n  A \"covered work\" means either the unmodified Program or a work based\non the Program.\n\n  To \"propagate\" a work means to do anything with it that, without\npermission, would make you directly or secondarily liable for\ninfringement under applicable copyright law, except executing it on a\ncomputer or modifying a private copy.  Propagation includes copying,\ndistribution (with or without modification), making available to the\npublic, and in some countries other activities as well.\n\n  To \"convey\" a work means any kind of propagation that enables other\nparties to make or receive copies.  Mere interaction with a user through\na computer network, with no transfer of a copy, is not conveying.\n\n  An interactive user interface displays \"Appropriate Legal Notices\"\nto the extent that it includes a convenient and prominently visible\nfeature that (1) displays an appropriate copyright notice, and (2)\ntells the user that there is no warranty for the work (except to the\nextent that warranties are provided), that licensees may convey the\nwork under this License, and how to view a copy of this License.  If\nthe interface presents a list of user commands or options, such as a\nmenu, a prominent item in the list meets this criterion.\n\n  1. Source Code.\n\n  The \"source code\" for a work means the preferred form of the work\nfor making modifications to it.  \"Object code\" means any non-source\nform of a work.\n\n  A \"Standard Interface\" means an interface that either is an official\nstandard defined by a recognized standards body, or, in the case of\ninterfaces specified for a particular programming language, one that\nis widely used among developers working in that language.\n\n  The \"System Libraries\" of an executable work include anything, other\nthan the work as a whole, that (a) is included in the normal form of\npackaging a Major Component, but which is not part of that Major\nComponent, and (b) serves only to enable use of the work with that\nMajor Component, or to implement a Standard Interface for which an\nimplementation is available to the public in source code form.  A\n\"Major Component\", in this context, means a major essential component\n(kernel, window system, and so on) of the specific operating system\n(if any) on which the executable work runs, or a compiler used to\nproduce the work, or an object code interpreter used to run it.\n\n  The \"Corresponding Source\" for a work in object code form means all\nthe source code needed to generate, install, and (for an executable\nwork) run the object code and to modify the work, including scripts to\ncontrol those activities.  However, it does not include the work's\nSystem Libraries, or general-purpose tools or generally available free\nprograms which are used unmodified in performing those activities but\nwhich are not part of the work.  For example, Corresponding Source\nincludes interface definition files associated with source files for\nthe work, and the source code for shared libraries and dynamically\nlinked subprograms that the work is specifically designed to require,\nsuch as by intimate data communication or control flow between those\nsubprograms and other parts of the work.\n\n  The Corresponding Source need not include anything that users\ncan regenerate automatically from other parts of the Corresponding\nSource.\n\n  The Corresponding Source for a work in source code form is that\nsame work.\n\n  2. Basic Permissions.\n\n  All rights granted under this License are granted for the term of\ncopyright on the Program, and are irrevocable provided the stated\nconditions are met.  This License explicitly affirms your unlimited\npermission to run the unmodified Program.  The output from running a\ncovered work is covered by this License only if the output, given its\ncontent, constitutes a covered work.  This License acknowledges your\nrights of fair use or other equivalent, as provided by copyright law.\n\n  You may make, run and propagate covered works that you do not\nconvey, without conditions so long as your license otherwise remains\nin force.  You may convey covered works to others for the sole purpose\nof having them make modifications exclusively for you, or provide you\nwith facilities for running those works, provided that you comply with\nthe terms of this License in conveying all material for which you do\nnot control copyright.  Those thus making or running the covered works\nfor you must do so exclusively on your behalf, under your direction\nand control, on terms that prohibit them from making any copies of\nyour copyrighted material outside their relationship with you.\n\n  Conveying under any other circumstances is permitted solely under\nthe conditions stated below.  Sublicensing is not allowed; section 10\nmakes it unnecessary.\n\n  3. Protecting Users' Legal Rights From Anti-Circumvention Law.\n\n  No covered work shall be deemed part of an effective technological\nmeasure under any applicable law fulfilling obligations under article\n11 of the WIPO copyright treaty adopted on 20 December 1996, or\nsimilar laws prohibiting or restricting circumvention of such\nmeasures.\n\n  When you convey a covered work, you waive any legal power to forbid\ncircumvention of technological measures to the extent such circumvention\nis effected by exercising rights under this License with respect to\nthe covered work, and you disclaim any intention to limit operation or\nmodification of the work as a means of enforcing, against the work's\nusers, your or third parties' legal rights to forbid circumvention of\ntechnological measures.\n\n  4. Conveying Verbatim Copies.\n\n  You may convey verbatim copies of the Program's source code as you\nreceive it, in any medium, provided that you conspicuously and\nappropriately publish on each copy an appropriate copyright notice;\nkeep intact all notices stating that this License and any\nnon-permissive terms added in accord with section 7 apply to the code;\nkeep intact all notices of the absence of any warranty; and give all\nrecipients a copy of this License along with the Program.\n\n  You may charge any price or no price for each copy that you convey,\nand you may offer support or warranty protection for a fee.\n\n  5. Conveying Modified Source Versions.\n\n  You may convey a work based on the Program, or the modifications to\nproduce it from the Program, in the form of source code under the\nterms of section 4, provided that you also meet all of these conditions:\n\n    a) The work must carry prominent notices stating that you modified\n    it, and giving a relevant date.\n\n    b) The work must carry prominent notices stating that it is\n    released under this License and any conditions added under section\n    7.  This requirement modifies the requirement in section 4 to\n    \"keep intact all notices\".\n\n    c) You must license the entire work, as a whole, under this\n    License to anyone who comes into possession of a copy.  This\n    License will therefore apply, along with any applicable section 7\n    additional terms, to the whole of the work, and all its parts,\n    regardless of how they are packaged.  This License gives no\n    permission to license the work in any other way, but it does not\n    invalidate such permission if you have separately received it.\n\n    d) If the work has interactive user interfaces, each must display\n    Appropriate Legal Notices; however, if the Program has interactive\n    interfaces that do not display Appropriate Legal Notices, your\n    work need not make them do so.\n\n  A compilation of a covered work with other separate and independent\nworks, which are not by their nature extensions of the covered work,\nand which are not combined with it such as to form a larger program,\nin or on a volume of a storage or distribution medium, is called an\n\"aggregate\" if the compilation and its resulting copyright are not\nused to limit the access or legal rights of the compilation's users\nbeyond what the individual works permit.  Inclusion of a covered work\nin an aggregate does not cause this License to apply to the other\nparts of the aggregate.\n\n  6. Conveying Non-Source Forms.\n\n  You may convey a covered work in object code form under the terms\nof sections 4 and 5, provided that you also convey the\nmachine-readable Corresponding Source under the terms of this License,\nin one of these ways:\n\n    a) Convey the object code in, or embodied in, a physical product\n    (including a physical distribution medium), accompanied by the\n    Corresponding Source fixed on a durable physical medium\n    customarily used for software interchange.\n\n    b) Convey the object code in, or embodied in, a physical product\n    (including a physical distribution medium), accompanied by a\n    written offer, valid for at least three years and valid for as\n    long as you offer spare parts or customer support for that product\n    model, to give anyone who possesses the object code either (1) a\n    copy of the Corresponding Source for all the software in the\n    product that is covered by this License, on a durable physical\n    medium customarily used for software interchange, for a price no\n    more than your reasonable cost of physically performing this\n    conveying of source, or (2) access to copy the\n    Corresponding Source from a network server at no charge.\n\n    c) Convey individual copies of the object code with a copy of the\n    written offer to provide the Corresponding Source.  This\n    alternative is allowed only occasionally and noncommercially, and\n    only if you received the object code with such an offer, in accord\n    with subsection 6b.\n\n    d) Convey the object code by offering access from a designated\n    place (gratis or for a charge), and offer equivalent access to the\n    Corresponding Source in the same way through the same place at no\n    further charge.  You need not require recipients to copy the\n    Corresponding Source along with the object code.  If the place to\n    copy the object code is a network server, the Corresponding Source\n    may be on a different server (operated by you or a third party)\n    that supports equivalent copying facilities, provided you maintain\n    clear directions next to the object code saying where to find the\n    Corresponding Source.  Regardless of what server hosts the\n    Corresponding Source, you remain obligated to ensure that it is\n    available for as long as needed to satisfy these requirements.\n\n    e) Convey the object code using peer-to-peer transmission, provided\n    you inform other peers where the object code and Corresponding\n    Source of the work are being offered to the general public at no\n    charge under subsection 6d.\n\n  A separable portion of the object code, whose source code is excluded\nfrom the Corresponding Source as a System Library, need not be\nincluded in conveying the object code work.\n\n  A \"User Product\" is either (1) a \"consumer product\", which means any\ntangible personal property which is normally used for personal, family,\nor household purposes, or (2) anything designed or sold for incorporation\ninto a dwelling.  In determining whether a product is a consumer product,\ndoubtful cases shall be resolved in favor of coverage.  For a particular\nproduct received by a particular user, \"normally used\" refers to a\ntypical or common use of that class of product, regardless of the status\nof the particular user or of the way in which the particular user\nactually uses, or expects or is expected to use, the product.  A product\nis a consumer product regardless of whether the product has substantial\ncommercial, industrial or non-consumer uses, unless such uses represent\nthe only significant mode of use of the product.\n\n  \"Installation Information\" for a User Product means any methods,\nprocedures, authorization keys, or other information required to install\nand execute modified versions of a covered work in that User Product from\na modified version of its Corresponding Source.  The information must\nsuffice to ensure that the continued functioning of the modified object\ncode is in no case prevented or interfered with solely because\nmodification has been made.\n\n  If you convey an object code work under this section in, or with, or\nspecifically for use in, a User Product, and the conveying occurs as\npart of a transaction in which the right of possession and use of the\nUser Product is transferred to the recipient in perpetuity or for a\nfixed term (regardless of how the transaction is characterized), the\nCorresponding Source conveyed under this section must be accompanied\nby the Installation Information.  But this requirement does not apply\nif neither you nor any third party retains the ability to install\nmodified object code on the User Product (for example, the work has\nbeen installed in ROM).\n\n  The requirement to provide Installation Information does not include a\nrequirement to continue to provide support service, warranty, or updates\nfor a work that has been modified or installed by the recipient, or for\nthe User Product in which it has been modified or installed.  Access to a\nnetwork may be denied when the modification itself materially and\nadversely affects the operation of the network or violates the rules and\nprotocols for communication across the network.\n\n  Corresponding Source conveyed, and Installation Information provided,\nin accord with this section must be in a format that is publicly\ndocumented (and with an implementation available to the public in\nsource code form), and must require no special password or key for\nunpacking, reading or copying.\n\n  7. Additional Terms.\n\n  \"Additional permissions\" are terms that supplement the terms of this\nLicense by making exceptions from one or more of its conditions.\nAdditional permissions that are applicable to the entire Program shall\nbe treated as though they were included in this License, to the extent\nthat they are valid under applicable law.  If additional permissions\napply only to part of the Program, that part may be used separately\nunder those permissions, but the entire Program remains governed by\nthis License without regard to the additional permissions.\n\n  When you convey a copy of a covered work, you may at your option\nremove any additional permissions from that copy, or from any part of\nit.  (Additional permissions may be written to require their own\nremoval in certain cases when you modify the work.)  You may place\nadditional permissions on material, added by you to a covered work,\nfor which you have or can give appropriate copyright permission.\n\n  Notwithstanding any other provision of this License, for material you\nadd to a covered work, you may (if authorized by the copyright holders of\nthat material) supplement the terms of this License with terms:\n\n    a) Disclaiming warranty or limiting liability differently from the\n    terms of sections 15 and 16 of this License; or\n\n    b) Requiring preservation of specified reasonable legal notices or\n    author attributions in that material or in the Appropriate Legal\n    Notices displayed by works containing it; or\n\n    c) Prohibiting misrepresentation of the origin of that material, or\n    requiring that modified versions of such material be marked in\n    reasonable ways as different from the original version; or\n\n    d) Limiting the use for publicity purposes of names of licensors or\n    authors of the material; or\n\n    e) Declining to grant rights under trademark law for use of some\n    trade names, trademarks, or service marks; or\n\n    f) Requiring indemnification of licensors and authors of that\n    material by anyone who conveys the material (or modified versions of\n    it) with contractual assumptions of liability to the recipient, for\n    any liability that these contractual assumptions directly impose on\n    those licensors and authors.\n\n  All other non-permissive additional terms are considered \"further\nrestrictions\" within the meaning of section 10.  If the Program as you\nreceived it, or any part of it, contains a notice stating that it is\ngoverned by this License along with a term that is a further\nrestriction, you may remove that term.  If a license document contains\na further restriction but permits relicensing or conveying under this\nLicense, you may add to a covered work material governed by the terms\nof that license document, provided that the further restriction does\nnot survive such relicensing or conveying.\n\n  If you add terms to a covered work in accord with this section, you\nmust place, in the relevant source files, a statement of the\nadditional terms that apply to those files, or a notice indicating\nwhere to find the applicable terms.\n\n  Additional terms, permissive or non-permissive, may be stated in the\nform of a separately written license, or stated as exceptions;\nthe above requirements apply either way.\n\n  8. Termination.\n\n  You may not propagate or modify a covered work except as expressly\nprovided under this License.  Any attempt otherwise to propagate or\nmodify it is void, and will automatically terminate your rights under\nthis License (including any patent licenses granted under the third\nparagraph of section 11).\n\n  However, if you cease all violation of this License, then your\nlicense from a particular copyright holder is reinstated (a)\nprovisionally, unless and until the copyright holder explicitly and\nfinally terminates your license, and (b) permanently, if the copyright\nholder fails to notify you of the violation by some reasonable means\nprior to 60 days after the cessation.\n\n  Moreover, your license from a particular copyright holder is\nreinstated permanently if the copyright holder notifies you of the\nviolation by some reasonable means, this is the first time you have\nreceived notice of violation of this License (for any work) from that\ncopyright holder, and you cure the violation prior to 30 days after\nyour receipt of the notice.\n\n  Termination of your rights under this section does not terminate the\nlicenses of parties who have received copies or rights from you under\nthis License.  If your rights have been terminated and not permanently\nreinstated, you do not qualify to receive new licenses for the same\nmaterial under section 10.\n\n  9. Acceptance Not Required for Having Copies.\n\n  You are not required to accept this License in order to receive or\nrun a copy of the Program.  Ancillary propagation of a covered work\noccurring solely as a consequence of using peer-to-peer transmission\nto receive a copy likewise does not require acceptance.  However,\nnothing other than this License grants you permission to propagate or\nmodify any covered work.  These actions infringe copyright if you do\nnot accept this License.  Therefore, by modifying or propagating a\ncovered work, you indicate your acceptance of this License to do so.\n\n  10. Automatic Licensing of Downstream Recipients.\n\n  Each time you convey a covered work, the recipient automatically\nreceives a license from the original licensors, to run, modify and\npropagate that work, subject to this License.  You are not responsible\nfor enforcing compliance by third parties with this License.\n\n  An \"entity transaction\" is a transaction transferring control of an\norganization, or substantially all assets of one, or subdividing an\norganization, or merging organizations.  If propagation of a covered\nwork results from an entity transaction, each party to that\ntransaction who receives a copy of the work also receives whatever\nlicenses to the work the party's predecessor in interest had or could\ngive under the previous paragraph, plus a right to possession of the\nCorresponding Source of the work from the predecessor in interest, if\nthe predecessor has it or can get it with reasonable efforts.\n\n  You may not impose any further restrictions on the exercise of the\nrights granted or affirmed under this License.  For example, you may\nnot impose a license fee, royalty, or other charge for exercise of\nrights granted under this License, and you may not initiate litigation\n(including a cross-claim or counterclaim in a lawsuit) alleging that\nany patent claim is infringed by making, using, selling, offering for\nsale, or importing the Program or any portion of it.\n\n  11. Patents.\n\n  A \"contributor\" is a copyright holder who authorizes use under this\nLicense of the Program or a work on which the Program is based.  The\nwork thus licensed is called the contributor's \"contributor version\".\n\n  A contributor's \"essential patent claims\" are all patent claims\nowned or controlled by the contributor, whether already acquired or\nhereafter acquired, that would be infringed by some manner, permitted\nby this License, of making, using, or selling its contributor version,\nbut do not include claims that would be infringed only as a\nconsequence of further modification of the contributor version.  For\npurposes of this definition, \"control\" includes the right to grant\npatent sublicenses in a manner consistent with the requirements of\nthis License.\n\n  Each contributor grants you a non-exclusive, worldwide, royalty-free\npatent license under the contributor's essential patent claims, to\nmake, use, sell, offer for sale, import and otherwise run, modify and\npropagate the contents of its contributor version.\n\n  In the following three paragraphs, a \"patent license\" is any express\nagreement or commitment, however denominated, not to enforce a patent\n(such as an express permission to practice a patent or covenant not to\nsue for patent infringement).  To \"grant\" such a patent license to a\nparty means to make such an agreement or commitment not to enforce a\npatent against the party.\n\n  If you convey a covered work, knowingly relying on a patent license,\nand the Corresponding Source of the work is not available for anyone\nto copy, free of charge and under the terms of this License, through a\npublicly available network server or other readily accessible means,\nthen you must either (1) cause the Corresponding Source to be so\navailable, or (2) arrange to deprive yourself of the benefit of the\npatent license for this particular work, or (3) arrange, in a manner\nconsistent with the requirements of this License, to extend the patent\nlicense to downstream recipients.  \"Knowingly relying\" means you have\nactual knowledge that, but for the patent license, your conveying the\ncovered work in a country, or your recipient's use of the covered work\nin a country, would infringe one or more identifiable patents in that\ncountry that you have reason to believe are valid.\n\n  If, pursuant to or in connection with a single transaction or\narrangement, you convey, or propagate by procuring conveyance of, a\ncovered work, and grant a patent license to some of the parties\nreceiving the covered work authorizing them to use, propagate, modify\nor convey a specific copy of the covered work, then the patent license\nyou grant is automatically extended to all recipients of the covered\nwork and works based on it.\n\n  A patent license is \"discriminatory\" if it does not include within\nthe scope of its coverage, prohibits the exercise of, or is\nconditioned on the non-exercise of one or more of the rights that are\nspecifically granted under this License.  You may not convey a covered\nwork if you are a party to an arrangement with a third party that is\nin the business of distributing software, under which you make payment\nto the third party based on the extent of your activity of conveying\nthe work, and under which the third party grants, to any of the\nparties who would receive the covered work from you, a discriminatory\npatent license (a) in connection with copies of the covered work\nconveyed by you (or copies made from those copies), or (b) primarily\nfor and in connection with specific products or compilations that\ncontain the covered work, unless you entered into that arrangement,\nor that patent license was granted, prior to 28 March 2007.\n\n  Nothing in this License shall be construed as excluding or limiting\nany implied license or other defenses to infringement that may\notherwise be available to you under applicable patent law.\n\n  12. No Surrender of Others' Freedom.\n\n  If conditions are imposed on you (whether by court order, agreement or\notherwise) that contradict the conditions of this License, they do not\nexcuse you from the conditions of this License.  If you cannot convey a\ncovered work so as to satisfy simultaneously your obligations under this\nLicense and any other pertinent obligations, then as a consequence you may\nnot convey it at all.  For example, if you agree to terms that obligate you\nto collect a royalty for further conveying from those to whom you convey\nthe Program, the only way you could satisfy both those terms and this\nLicense would be to refrain entirely from conveying the Program.\n\n  13. Remote Network Interaction; Use with the GNU General Public License.\n\n  Notwithstanding any other provision of this License, if you modify the\nProgram, your modified version must prominently offer all users\ninteracting with it remotely through a computer network (if your version\nsupports such interaction) an opportunity to receive the Corresponding\nSource of your version by providing access to the Corresponding Source\nfrom a network server at no charge, through some standard or customary\nmeans of facilitating copying of software.  This Corresponding Source\nshall include the Corresponding Source for any work covered by version 3\nof the GNU General Public License that is incorporated pursuant to the\nfollowing paragraph.\n\n  Notwithstanding any other provision of this License, you have\npermission to link or combine any covered work with a work licensed\nunder version 3 of the GNU General Public License into a single\ncombined work, and to convey the resulting work.  The terms of this\nLicense will continue to apply to the part which is the covered work,\nbut the work with which it is combined will remain governed by version\n3 of the GNU General Public License.\n\n  14. Revised Versions of this License.\n\n  The Free Software Foundation may publish revised and/or new versions of\nthe GNU Affero General Public License from time to time.  Such new versions\nwill be similar in spirit to the present version, but may differ in detail to\naddress new problems or concerns.\n\n  Each version is given a distinguishing version number.  If the\nProgram specifies that a certain numbered version of the GNU Affero General\nPublic License \"or any later version\" applies to it, you have the\noption of following the terms and conditions either of that numbered\nversion or of any later version published by the Free Software\nFoundation.  If the Program does not specify a version number of the\nGNU Affero General Public License, you may choose any version ever published\nby the Free Software Foundation.\n\n  If the Program specifies that a proxy can decide which future\nversions of the GNU Affero General Public License can be used, that proxy's\npublic statement of acceptance of a version permanently authorizes you\nto choose that version for the Program.\n\n  Later license versions may give you additional or different\npermissions.  However, no additional obligations are imposed on any\nauthor or copyright holder as a result of your choosing to follow a\nlater version.\n\n  15. Disclaimer of Warranty.\n\n  THERE IS NO WARRANTY FOR THE PROGRAM, TO THE EXTENT PERMITTED BY\nAPPLICABLE LAW.  EXCEPT WHEN OTHERWISE STATED IN WRITING THE COPYRIGHT\nHOLDERS AND/OR OTHER PARTIES PROVIDE THE PROGRAM \"AS IS\" WITHOUT WARRANTY\nOF ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING, BUT NOT LIMITED TO,\nTHE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR\nPURPOSE.  THE ENTIRE RISK AS TO THE QUALITY AND PERFORMANCE OF THE PROGRAM\nIS WITH YOU.  SHOULD THE PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF\nALL NECESSARY SERVICING, REPAIR OR CORRECTION.\n\n  16. Limitation of Liability.\n\n  IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING\nWILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MODIFIES AND/OR CONVEYS\nTHE PROGRAM AS PERMITTED ABOVE, BE LIABLE TO YOU FOR DAMAGES, INCLUDING ANY\nGENERAL, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING OUT OF THE\nUSE OR INABILITY TO USE THE PROGRAM (INCLUDING BUT NOT LIMITED TO LOSS OF\nDATA OR DATA BEING RENDERED INACCURATE OR LOSSES SUSTAINED BY YOU OR THIRD\nPARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER PROGRAMS),\nEVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE POSSIBILITY OF\nSUCH DAMAGES.\n\n  17. Interpretation of Sections 15 and 16.\n\n  If the disclaimer of warranty and limitation of liability provided\nabove cannot be given local legal effect according to their terms,\nreviewing courts shall apply local law that most closely approximates\nan absolute waiver of all civil liability in connection with the\nProgram, unless a warranty or assumption of liability accompanies a\ncopy of the Program in return for a fee.\n\n                     END OF TERMS AND CONDITIONS\n\n            How to Apply These Terms to Your New Programs\n\n  If you develop a new program, and you want it to be of the greatest\npossible use to the public, the best way to achieve this is to make it\nfree software which everyone can redistribute and change under these terms.\n\n  To do so, attach the following notices to the program.  It is safest\nto attach them to the start of each source file to most effectively\nstate the exclusion of warranty; and each file should have at least\nthe \"copyright\" line and a pointer to where the full notice is found.\n\n    <one line to give the program's name and a brief idea of what it does.>\n    Copyright (C) <year>  <name of author>\n\n    This program is free software: you can redistribute it and/or modify\n    it under the terms of the GNU Affero General Public License as published by\n    the Free Software Foundation, either version 3 of the License, or\n    (at your option) any later version.\n\n    This program is distributed in the hope that it will be useful,\n    but WITHOUT ANY WARRANTY; without even the implied warranty of\n    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n    GNU Affero General Public License for more details.\n\n    You should have received a copy of the GNU Affero General Public License\n    along with this program.  If not, see <http://www.gnu.org/licenses/>.\n\nAlso add information on how to contact you by electronic and paper mail.\n\n  If your software can interact with users remotely through a computer\nnetwork, you should also make sure that it provides a way for users to\nget its source.  For example, if your program is a web application, its\ninterface could display a \"Source\" link that leads users to an archive\nof the code.  There are many ways you could offer source, and different\nsolutions will be better for different programs; see section 13 for the\nspecific requirements.\n\n  You should also get your employer (if you work as a programmer) or school,\nif any, to sign a \"copyright disclaimer\" for the program, if necessary.\nFor more information on this, and how to apply and follow the GNU AGPL, see\n<http://www.gnu.org/licenses/>.\n"};
 import * as pdf from './vendor/pdf.min.mjs'
 pdf.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href
-const $=s=>document.querySelector(s), books=new Map(),lists=new Map(),uuid=()=>crypto.randomUUID()
+const $=s=>document.querySelector(s), books=new Map(),lists=new Map(),folderColors=new Map(),uuid=()=>crypto.randomUUID()
 let task,seq=0,active='',current,doc,page=1,scale=1,marker=false,renderId=0,timer,poll,loading=false
 const el=(tag,text,fn)=>{const n=document.createElement(tag);n.textContent=text;if(fn)n.onclick=fn;return n}
 const button=(t,f)=>el('button',t,f)
@@ -46,7 +46,7 @@ function apply(e){
  case 'skip':break
  case 'meta':if(b){b.tags=Array.isArray(e.tags)?e.tags.filter(t=>typeof t==='string'):[];b.favorite=!!e.favorite}break
  case 'book':if(books.has(e.id))break;books.set(e.id,{...e,page:1,lists:new Set(),marks:new Map(),pdfOriginal:new Map(),pdfErased:new Set()});break
- case 'list':lists.set(e.id,e.title);parents.set(e.id,e.parent||'');break
+ case 'list':if(/^#[0-9a-f]{6}$/i.test(e.folderColor))folderColors.set(e.id,e.folderColor);lists.set(e.id,e.title);parents.set(e.id,e.parent||'');break
  case 'member':if(!b)break;if(e.on)b.lists.add(e.list);else b.lists.delete(e.list);break
  case 'page':if(!b)break;b.page=e.page;break
  case 'erase':if(!b)break;if(e.mark?.startsWith(pdfMarkPrefix)&&e.mark.length===36&&!e.mark.includes('-'))b.pdfErased.add(e.mark);b.marks.delete(e.mark);break
@@ -68,6 +68,7 @@ async function start(){
 }
 $('#signin').onsubmit=async e=>{e.preventDefault();await api('login',$('#key').value.trim());$('#key').value='';await start()}
 $('#logout').onclick=async()=>{await api('logout','');location.reload()}
+let expandedLibrary=false
 function draw(){
  document.getElementById('recentSection')?.remove()
  librarySections()
@@ -77,13 +78,16 @@ function draw(){
  const n=button(id?collectionPath(id):t,()=>{favoritesOnly=false;active=id;$('#search').value='';draw()});n.classList.toggle('on',!favoritesOnly&&id===active);n.append(el('small',String(books.size)));nav.append(n)}
  libraryExtras(nav)
  $('#title').textContent=title
+ const home=!active&&!favoritesOnly&&!$('#search').value
+ if(!home)expandedLibrary=false
  const results=[...books.values()].reverse().filter(b=>(!active||[...b.lists].some(id=>includesList(id,active)))&&(!favoritesOnly||b.favorite)&&[b.title,...b.tags||[]].join(' ').toLowerCase().includes($('#search').value.trim().toLowerCase()))
  $('#count').textContent=results.length+' PDF'+(results.length===1?'':'s')
  if(!results.length){const empty=el('section','');empty.id='empty'
  empty.append(el('h2',$('#search').value?'No matching PDFs':active?'Build this collection':'Start your library'),el('p',$('#search').value?'Try a different title.':active?'Open All PDFs and choose Add to collection beside a PDF, or add a new file here.':'Add a PDF, then organize it into as many collections as you like.'))
  if(!$('#search').value)empty.append(button('Choose PDFs',()=>$('#add').click()))
  grid.append(empty)}
- for(const b of results){
+ renderGallery(home,results.length)
+ for(const b of home&&!expandedLibrary?results.slice(0,5):results){
  const card=el('div',''),cover=button('',()=>openBook(b));cover.className='cover'
  cover.style.setProperty('--h',parseInt(b.id.slice(0,4),16)%360)
  cover.append(el('small','PDF'),el('b',b.title),el('small','PAGE '+b.page))
@@ -93,7 +97,7 @@ function draw(){
  card.append(cover,bottom);grid.append(card);decorateBook(b,cover,card)}
 }
 $('#search').oninput=()=>{favoritesOnly=false;active='';draw()}
-function modal(title){$('#heading').textContent=title;$('#body').replaceChildren();$('dialog').showModal();return $('#body')}
+function modal(title){$('#heading').textContent=title;$('#body').replaceChildren();$('#body').scrollTop=0;$('dialog').showModal();return $('#body')}
 $('#close').onclick=()=>$('dialog').close()
 function promptText(title,max,fn){
  const box=modal(title),field=el(max>100?'textarea':'input','');field.maxLength=max;field.placeholder=title
@@ -103,7 +107,7 @@ function promptText(title,max,fn){
 }
 function newList(b,parent=''){promptText('New collection',80,async title=>{
  const id=uuid();await save({type:'list',id,title,parent})
- if(b)await save({type:'member',id:b.id,list:id,on:true});else{active=id;$('#search').value='';draw()}
+ if(b)await save({type:'member',id:b.id,list:id,on:true});else{favoritesOnly=false;active=id;$('#search').value='';draw()}
 })}
 $('#newlist').onclick=()=>newList()
 function organize(b){
@@ -409,7 +413,7 @@ $('#browse').textContent='Thumbnails'
 $('#back').textContent='‹  Library'
 const extras={
  eraser:['Eraser ▾','eraser',()=>openEraser()],
- pen:['Pen','pen',()=>setWriting(!writing)],penOptions:['Width','ink',()=>penOptions()],undo:['Undo','undo',()=>undo()],redo:['Redo','redo',()=>redo()],savePdf:['Save PDF','download',()=>exportMarked()],saveAs:['Save As…','copy',()=>exportMarked(true)],flow:['Continuous','pages',()=>switchMode()],
+ pen:['Ink','pen',()=>setWriting(!writing)],penOptions:['Width','ink',()=>penOptions()],undo:['Undo','undo',()=>undo()],redo:['Redo','redo',()=>redo()],savePdf:['Save PDF','download',()=>exportMarked()],saveAs:['Save As…','copy',()=>exportMarked(true)],flow:['Continuous','pages',()=>switchMode()],
  select:['Select','select',()=>{setMarker(false);getSelection().removeAllRanges()}],
  underline:['Underline','underline',()=>markWith('Underline')],
  strike:['Strikethrough','strike',()=>markWith('Strike')],
@@ -698,7 +702,7 @@ function inkPanelOptions(){
   line.setAttribute('d',ipadCurve(samples,10000,10000))
  }
  for(const [label,width,opacity,stability] of [['Pen',1.5,100,68],['Pencil',1,100,100],['Marker',5,100,100]]){
-  const b=button(label,()=>{
+  const b=button(label==="Pen"?"Ink":label,()=>{
    localStorage['brushSettings'+selected]=JSON.stringify([penSize,inkSetting('inkOpacity',100),100])
    let values
    try{values=JSON.parse(localStorage.getItem('brushSettings'+label))}catch{}
@@ -826,7 +830,7 @@ function penUI(){
  if(document.getElementById('quickDraw'))showDrawingState()
  const pen=commands.get('pen'),settings=commands.get('penOptions')
  pen.classList.toggle('on',writing);pen.setAttribute('aria-pressed',String(writing))
- settings.title='Pen color and width · '+penSize+' pt'
+ settings.title='Ink color and width · '+penSize+' pt'
  settings.style.setProperty('--pen',penColor)
  if(androidUI)pen.style.setProperty('--penInk',penColor)
  settings.lastChild.textContent=penSize+' pt ▾'
@@ -845,7 +849,7 @@ function penUI(){
  }
  const more=button('More colors…',()=>moreColors(penColor,c=>{penColor=c;localStorage.penColor=c;if(fullState&&!writing)setWriting(true);penUI();if(fullState){penPanel.hidden=false;eraseModes.hidden=false;showDrawingState()}}))
  more.className='moreColors';more.style.setProperty('--chosen',penColor)
- penPanel.append(el('b','Pen color'),swatches,more,el('b','Stroke width (pt)'),sizes)
+ penPanel.append(el('b','Ink color'),swatches,more,el('b','Stroke width (pt)'),sizes)
  inkPanelOptions()
 }
 function setWriting(on){
@@ -1562,7 +1566,7 @@ async function closeBook(t){
  opened.delete(t.book.id);t.find.job++;t.preview?.destroy();t.muDoc?.destroy();t.legacyJob?.destroy();t.task.destroy()
  if(live&&opened.size)await openBook([...opened.values()][Math.max(0,idx-1)].book)
  else if(live)library()
- else drawTabs()
+ else{drawTabs();if(!current)draw()}
 }
 // Each search result stores the exact character intervals in PDF.js text runs.
 function newFind(){return {term:'',hits:[],byPage:new Map(),at:-1,open:false,job:0,progress:0}}
@@ -2062,8 +2066,9 @@ scroller.addEventListener('lostpointercapture',e=>{
 })
 
 
+const androidInput=!!window.LumosAndroid||/Android/i.test(navigator.userAgent)
 // One fullscreen menu reuses the regular pen and eraser settings.
-const drawToggle=toolButton('quickDraw','Pen and eraser',toggleDrawingMenu)
+const drawToggle=toolButton('quickDraw','Ink and eraser',toggleDrawingMenu)
 drawToggle.append(icon('pen'),document.createTextNode('⌄'))
 quickTools.append(drawToggle)
 const drawPop=el('div','')
@@ -2086,7 +2091,7 @@ function toggleDrawingMenu(){
  if(!drawPop.hidden){closeDrawingMenu();return}
  hideMenu();penPanel.hidden=true;eraseModes.hidden=true
  openEraser()
- const penChoice=button('Pen',()=>{setWriting(true);closeDrawingMenu()})
+ const penChoice=button('Ink',()=>{setWriting(true);closeDrawingMenu()})
  penChoice.id='usePen';penChoice.prepend(icon('pen'))
  penChoice.classList.toggle('on',writing)
  drawPop.replaceChildren(penChoice,penPanel,el('b','Eraser'),eraseModes)
@@ -2213,6 +2218,9 @@ function finishTyping(cancel=false,remove=false){
  input.setCustomValidity('This PDF font supports basic English characters only.');input.reportValidity();return false
  }
  editor=null;input.remove();bar.remove()
+ if(androidInput&&slot.oldScale!==scale){
+  clearTimeout(zoomTimer);zoomTimer=setTimeout(()=>{if(current===book&&!editor&&!gesture&&!stroke&&!drag)refreshZoom()},180)
+ }
  if(m.kind==='textbox'){
  if(!m.text.trim())m.text=before?.text||lastText
  const event=remove?(before&&removeEvent(before)):(m.text.trim()&&JSON.stringify(m)!==JSON.stringify(before)&&m)
@@ -2263,6 +2271,7 @@ scroller.addEventListener('pointerdown',e=>{
  if(m)beginTyping(slot,m)
  }else if(typingMode==='type'){
  modeUI('');commands.get('select').classList.add('on')
+ if(androidInput&&scale<1.5){fitPage=false;zoomTo(1.5,anchorAt(e.clientX,e.clientY))}
  beginTyping(slot,{type:'note',kind:'textbox',id:current.id,mark:uuid(),page:slot.num,text:'',font:'Calibri',size:10,color:'#ff0000',x:Math.min(.97,clamp((e.clientX-r.left)/r.width)),y:Math.min(.98,clamp((e.clientY-r.top)/r.height))})
  }else if(typingMode==='change'){
  const span=e.target.closest('.lineTarget')
@@ -2563,20 +2572,18 @@ function phoneSheet(label){
  box.append(sheet);return sheet
 }
 function phoneView(){
- const sheet=phoneSheet('Reading view')
+ const sheet=phoneSheet('View')
  const modes=el('div','');modes.className='pageModes'
  for(const [title,key] of [['Day','sun'],['Paper','paper'],['Night','moon']]){
  const mode=title.toLowerCase()
  const b=phoneAction(title,key,()=>{localStorage.theme=mode;readerRoot.className=mode;close()})
  b.dataset.mode=mode;b.setAttribute('aria-pressed',String((localStorage.theme||'day')===mode));modes.append(b)
  }
- const fit=whole=>{fitPage=whole;scale=1;close();render()}
- sheet.append(modes,phoneAction('Table of contents','contents',outlinePanel),phoneAction('Reading mode','paper',()=>reflowPage(page)),phoneAction(annotationsOff?'Show annotations':'Hide annotations','marks',toggleAnnotations),phoneAction('Fit width','width',()=>fit(false)),phoneAction('Fit whole page','fit',()=>fit(true)),
- phoneAction(continuous?'Single page':'Continuous scroll','pages',()=>{close();switchMode()}),
+ sheet.append(phoneAction('Bookmarks','bookmarks',()=>{close();$('#bookmarks').click()}),
  phoneAction('Thumbnails','browse',()=>{close();$('#browse').click()}),
- phoneAction('Bookmarks','bookmarks',()=>{close();$('#bookmarks').click()}),
- phoneAction(document.documentElement.classList.contains('darkUI')?'Light mode':'Dark mode',document.documentElement.classList.contains('darkUI')?'sun':'moon',()=>{close();uiSwitches[0].click()}))
-
+ phoneAction(continuous?'Single page':'Continuous scroll','pages',()=>{close();switchMode()}),
+ modes,phoneAction('Reading mode','paper',()=>reflowPage(page)),
+ phoneAction(annotationsOff?'Show annotations':'Hide annotations','marks',toggleAnnotations))
 }
 function phoneFiles(){
  const sheet=phoneSheet('Open PDFs')
@@ -2618,7 +2625,7 @@ function phoneMarkup(id,change=false){
  row.append(b)
  }
  markupPanel.prepend(row);shapeDropdown()
- if(innerWidth<680)markupPanel.append(phoneAction('Add text','type',()=>{closeMarkup();commands.get('type').click()}))
+ row.append(phoneAction('Add text','type',()=>{closeMarkup();commands.get('type').click()}))
  const x=anchor.getBoundingClientRect().left
  markupPanel.style.left=Math.max(6,Math.min(x-30,innerWidth-markupPanel.offsetWidth-6))+'px'
 }
@@ -2685,7 +2692,7 @@ function setupPhone(){
  paths.saveAs='M4 20V3h13l4 4v4M8 3v6h8V3M8 20v-7h5M14 18l5-5 2 2-5 5-3 1z'
  saveAs.hidden=false;saveAs.title='Save As (Ctrl+Shift+S)';saveAs.ariaLabel='Save As';saveAs.replaceChildren(icon('saveAs'))
  topBar.append(back,title,search,saveButton,saveAs,fold)
- const dock={select:'Select',marker:'Markup',pen:'Pen',eraser:'Eraser',undo:'Undo',view:'View'}
+ const dock={select:'Select',marker:'Markup',pen:'Ink',eraser:'Eraser',undo:'Undo',view:'View'}
  for(const [id,b] of commands)if(b.parentNode===tools)b.hidden=!dock[id]
  tools.querySelectorAll('hr').forEach(n=>n.remove())
  for(const [id,label] of Object.entries(dock)){
@@ -2698,7 +2705,7 @@ function setupPhone(){
   if(e.pointerType==='touch'&&e.isPrimary&&placement?.shape)setMarker(false)
  })
  commands.get('marker').onclick=()=>phoneMarkup('marker')
- commands.get('pen').onclick=()=>penOptions(commands.get('pen'))
+ commands.get('pen').onclick=()=>androidInput&&!writing?setWriting(true):penOptions(commands.get('pen'))
  new MutationObserver(()=>{
  const id=textTool==='Underline'?'underline':textTool==='Strike'?'strike':'marker'
  const b=commands.get('marker')
@@ -3059,7 +3066,9 @@ const importAll=button('Import all PDFs',()=>{
  else $('#files').click()
 })
 importAll.id='importAll';importAll.title='Choose a folder and import PDFs from it and its subfolders'
-$('.intro').append(importAll)
+const libraryActions=el('div','');libraryActions.id='libraryActions'
+importAll.prepend(icon('download'))
+libraryActions.append($('#add'),importAll);$('.intro').before(libraryActions)
 async function mirrorDownload(e,bytes){
  try{
   if(window.LumosAndroid){
@@ -3103,11 +3112,11 @@ function includesList(id,parent){
 }
 function chooseParent(id){
  const box=modal('Move collection')
- box.append(button('Choose what syncs',()=>selectivePanel(id)))
+ box.append(button('Folder color',()=>folderPalette(id)),button('Choose what syncs',()=>selectivePanel(id)))
  for(const [parent,title] of [['','Top level'],...lists]){
   if(includesList(parent,id))continue
   box.append(button(parent?collectionPath(parent):title,async()=>{
-   await save({type:'list',id,title:lists.get(id),parent});close()
+   await save({type:'list',id,title:lists.get(id),folderColor:folderColors.get(id),parent});close()
   }))
  }
 }
@@ -3128,7 +3137,7 @@ function librarySections(){
   const move=button('⋯',()=>chooseParent(id));move.title=move.ariaLabel='Move '+lists.get(id)
   const count=[...books.values()].filter(book=>[...book.lists].some(list=>includesList(list,id))).length
   const total=el('small',String(count));total.title=count+' PDFs'
-  choose.append(total)
+  choose.prepend(folderIcon(id));choose.append(total)
   row.append(choose,move);tree.append(row)
  }
  section.append(tree)
@@ -3139,7 +3148,7 @@ function librarySections(){
  if(!active&&!favoritesOnly&&!$('#search').value){
   const recent=el('section','');recent.id='recentSection';recent.append(el('h2','Recents'))
   const row=el('div','')
-  for(const book of recentBooks()){const b=button('',()=>openBook(book));b.className='recentBook';b.title=book.title;b.append(el('i','PDF'),el('b',book.title),el('small','Page '+book.page));row.append(b);decorateBook(book,b)}
+  for(const book of recentBooks()){const b=button('',()=>openBook(book));b.className='recentBook';b.title=book.title;b.append(el('i','PDF'),el('b',book.title),el('small','Page '+book.page));row.append(b);decorateBook(book,b);queueCover(b,book)}
   if(!row.children.length)row.append(el('small','Recently opened PDFs will appear here.'))
   recent.append(row);$('.intro').before(recent)
  }
@@ -3152,7 +3161,7 @@ const coverObserver=new IntersectionObserver(entries=>{
  paintCovers()
 },{rootMargin:'180px'})
 function queueCover(button,book){
- button.classList.add('collectionBook')
+ if(!button.classList.contains('recentBook'))button.classList.add('collectionBook')
  button.dataset.pdf=book.id
  coverObserver.observe(button)
 }
@@ -3162,7 +3171,7 @@ async function paintCovers(){
  try{
  while(coverQueue.length){
   const button=coverQueue.shift()
-  if(!button.isConnected||!active)continue
+  if(!button.isConnected)continue
   let job
   try{
    const data=await api('pdf?id='+button.dataset.pdf)
@@ -3190,7 +3199,7 @@ function aboutLumos(){
  const box=modal('About Lumos')
  const panel=el('section','');panel.className='aboutLumos'
  const badge=el('img','');badge.src=ipadUI?'./icon192.png':'/icon192.png';badge.alt=''
- panel.append(badge,el('h3','Lumos PDF Reader'),el('small','Version 1.10.0'),el('p','Read, annotate, and organize your PDFs on Windows, Android, and the web. Work offline, write with a pen, and keep your library in sync with optional Google Drive integration.'),el('strong','Created by Elmul'))
+ panel.append(badge,el('h3','Lumos PDF Reader'),el('small','Version 1.11.0'),el('p','Read, annotate, and organize your PDFs on Windows, Android, and the web. Work offline, write with a pen, and keep your library in sync with optional Google Drive integration.'),el('strong','Created by Elmul'))
  panel.append(button('Third-party licenses',()=>{
   const list=modal('Third-party licenses')
   for(const [name,text] of Object.entries(readerLicenses)){
@@ -3262,6 +3271,51 @@ if(androidUI&&!wideTabs){
  bar.addEventListener('focusout',island)
  scroller.addEventListener('click',e=>{if(!writing&&!marker&&!editor&&!eraseMode&&getSelection().isCollapsed)reveal()})
  scroller.addEventListener('touchstart',e=>{if(e.touches.length===2)island()},{passive:true})
+}
+
+function folderIcon(id){
+ const f=el('span','');f.className='folderArt';f.ariaHidden='true'
+ f.style.setProperty('--folder',folderColors.get(id)||'#0e1a40')
+ return f
+}
+function folderPalette(id){
+ const box=modal('Folder color'),row=el('div','')
+ row.className='folderPalette'
+ async function change(folderColor){
+  await save({type:'list',id,title:lists.get(id),parent:parents.get(id)||'',folderColor});close()
+ }
+ const color=folderColors.get(id)||'#0e1a40'
+ for(const [name,c] of Object.entries({'Ravenclaw blue':'#0e1a40',Ocean:'#136499',Emerald:'#11725d',Gold:'#b27514',Crimson:'#a23644',Violet:'#7753aa',Slate:'#566275'})){
+  const b=button(color===c?'✓':'',()=>change(c));b.title=b.ariaLabel=name;b.style.background=c;row.append(b)
+ }
+ const custom=el('input','');custom.type='color';custom.value=color;custom.ariaLabel='Custom folder color'
+ box.append(el('p',lists.get(id)),row,actions(custom,button('Use custom color',()=>change(custom.value))))
+}
+function renderGallery(home,count){
+ for(const n of document.querySelectorAll('#collectionGallery,#expandBooks,#folderHeader'))n.remove()
+ const intro=$('.intro')
+ if(active){
+  const head=el('div','');head.id='folderHeader'
+  head.append(button('← Library',()=>{active='';$('#search').value='';draw()}),folderIcon(active),button('Folder color',()=>folderPalette(active)))
+  intro.before(head)
+ }
+ if(!home)return
+ const gallery=el('section','');gallery.id='collectionGallery'
+ $('#grid').after(gallery)
+ if(count>5){
+  const more=button(expandedLibrary?'Show less':'Show all',()=>{expandedLibrary=!expandedLibrary;draw()})
+  more.id='expandBooks';more.ariaExpanded=String(expandedLibrary);gallery.before(more)
+ }
+ const head=el('div','');head.append(el('h2','Collections'),button('＋ New collection',()=>newList()))
+ const cards=el('div','');cards.className='folderCards';gallery.append(head,cards)
+ for(const [id,name] of lists){
+  const tile=el('div',''),open=button('',()=>{active=id;draw();$('#libraryActions').scrollIntoView({block:'start'})})
+  const total=[...books.values()].filter(b=>[...b.lists].some(list=>includesList(list,id))).length
+  open.title=collectionPath(id)
+  open.append(folderIcon(id),el('b',name),el('small',total+(total===1?' PDF':' PDFs')))
+  const options=button('⋯',()=>folderPalette(id));options.title=options.ariaLabel='Folder color for '+name
+  tile.append(open,options);cards.append(tile)
+ }
 }
 
 // Read actual glyph positions, including embedded fonts, hex strings and TJ arrays.
@@ -3450,7 +3504,7 @@ async function backToPage(){
  await jumpToPage(last.page,false)
  scroller.scrollTo(last.x,last.y)
 }
-async function followTarget(target,direct=false){
+async function followTarget(target,direct=false,outline=false){
  if(target.url){
   let url
   try{url=new URL(target.url)}catch{return}
@@ -3466,6 +3520,7 @@ async function followTarget(target,direct=false){
   const index=dest?(Number.isInteger(dest[0])?dest[0]:await source.getPageIndex(dest[0])):({FirstPage:0,LastPage:source.numPages-1,PrevPage:page-2,NextPage:page})[target.action]
   if(source!==doc)return
   if(!Number.isInteger(index)||index<0||index>=source.numPages)throw Error()
+  if(!outline&&!confirm('Go to page '+(index+1)+'?'))return
   await jumpToPage(index+1)
   if(doc!==source||page!==index+1||!dest)return
   const y=dest[1]?.name==='XYZ'?dest[3]:['FitH','FitBH'].includes(dest[1]?.name)?dest[2]:null
@@ -3498,7 +3553,7 @@ async function outlinePanel(host){
   if(visitedPages.length)tree.append(button('← Previous location',()=>{close();backToPage()}))
   function branch(items,parent){
    for(const entry of items){
-    const title=button(entry.title||'Untitled',()=>{close();followTarget(entry)})
+    const title=button(entry.title||'Untitled',()=>{close();followTarget(entry,false,true)})
     if(entry.items?.length){
      const group=el('details',''),summary=el('summary','')
      if(entry.dest||entry.url)summary.append(title);else summary.textContent=entry.title
@@ -3518,7 +3573,10 @@ async function reflowPage(n){
  const nav=actions(button('A−',()=>size(-2)),button('A+',()=>size(2)),button('View PDF',()=>{close();jumpToPage(n)}))
  const next=button('Next →',()=>reflowPage(n+1)),prev=button('← Previous',()=>reflowPage(n-1))
  prev.disabled=n<=1;next.disabled=n>=source.numPages
- box.append(nav,content,actions(prev,el('span',n+' / '+source.numPages),next))
+ const heading=el('div',current.title),progress=el('progress','')
+ heading.className='readingTitle';progress.max=source.numPages;progress.value=n;progress.ariaLabel='Reading progress'
+ nav.classList.add('readingNav')
+ box.append(heading,progress,nav,content,actions(prev,el('span',n+' / '+source.numPages),next))
  box.scrollTop=0
  try{
   const data=await (await source.getPage(n)).getTextContent()
@@ -3603,7 +3661,7 @@ Object.assign(paths,{
 function shapeDropdown(){
  const box=el('div',''),choices=el('div',''),swatches=el('div','')
  const other=[...markupPanel.children].filter(n=>!n.classList.contains('phoneMarkKinds'))
- const toggle=button('Shapes & lines',()=>expand(box.hidden))
+ const toggle=phoneAction('Shapes','Rectangle',()=>expand(box.hidden))
  toggle.id='shapeToggle';toggle.ariaLabel='Shapes & lines';toggle.setAttribute('aria-controls','shapeOptions')
  box.id='shapeOptions';choices.className='shapeChoices'
  function expand(on){
@@ -3628,7 +3686,7 @@ function shapeDropdown(){
   b.append(icon(shape));b.setAttribute('aria-pressed',String(placement?.shape===shape));choices.append(b)
  }
  choices.append(size);box.append(choices,swatches)
- markupPanel.append(toggle,box);expand(!!placement?.shape)
+ markupPanel.querySelector('.phoneMarkKinds').append(toggle);markupPanel.append(box);expand(!!placement?.shape)
 }
 function finishPlacement(){
  const p=placement
@@ -3790,6 +3848,7 @@ function bookActions(b){
  return [['Open',()=>{close();openBook(b)}],[b.favorite?'Remove favorite':'☆ Favorite',()=>saveMetadata(b,{favorite:!b.favorite})],['File location',()=>bookPanel(b)],['Tags',()=>tagsPanel(b)],['Sync',()=>selectivePanel(b.id)],['History',()=>historyPanel(b)]]
 }
 function decorateBook(b,cover,card){
+ cover.classList.toggle('openBook',opened.has(b.id))
  if(b.favorite)cover.querySelector('b').prepend('★ ')
  if(b.tags?.length){
   const badge=el('span',' '+b.tags.map(t=>'#'+t).join(' '))
@@ -3805,6 +3864,7 @@ function decorateBook(b,cover,card){
 function bookPanel(b){
  const box=modal(b.title)
  showLocation(box,b)
+ if(current===b)box.append(phoneAction('Table of contents','contents',outlinePanel))
  box.append(el('p',b.modified?'Last modified '+new Date(b.modified).toLocaleString():'No recorded edits'))
  for(const [label,fn] of bookActions(b))if(label!=='File location'&&(label!=='Open'||!current))box.append(button(label,()=>{close();fn()}))
 }
@@ -3995,7 +4055,7 @@ async function conflictPanel(){
   row.append(actions(button('Keep device',()=>resolve('local')),button('Use cloud',()=>resolve('remote'))));root.append(row)
  }
 }
-const lumosVersion='1.10.0'
+const lumosVersion='1.11.0'
 function dueUpdate(version,now=Date.now()){
  const prior=JSON.parse(localStorage.updateNotice||'null')
  if(prior?.version===version&&(prior.count>=2||now-prior.time<7*86400000))return false
@@ -4082,9 +4142,14 @@ async function showLocation(box,b){
  try{
   const source=ipadUI?await linkedSource(b.id):null
   const path=desktopUI||window.LumosAndroid?await nativeCall('location',b.id):source?.path||source?.handle?.name||localStorage.getItem('relative.'+b.id)
-  const cloud=typeof accountIds!=='undefined'&&accountIds.has(b.id)&&!deviceIds.has(b.id)
-  value.textContent=path||(cloud?'Synced library':'Lumos library on this device')+' / '+b.title+'.pdf'
-  if(source&&!source.path)value.append(el('small','The browser hides the full path.'))
+  value.textContent=path||(ipadUI?'Browser storage / LumosLibrary / pdf / '+b.id:'Lumos library / '+b.id)
+  if(ipadUI)value.append(el('small',path?'The browser exposes only the selected name or relative path.':'This browser copy has no accessible original path.'))
+  if(typeof cloudPrefs!=='undefined'&&cloudPrefs.provider&&cloudPrefs.librarySpace===space){
+   const remote=JSON.parse(cloudPrefs.remoteFiles||'null')
+   if(remote?.provider===cloudPrefs.provider&&remote.files.includes(b.id+'.pdf')){
+    row.append(el('strong','Cloud location'),el('div',remote.path+'/'+b.id+'.pdf'))
+   }
+  }
  }catch{value.textContent='Location unavailable'}
 }
 const dock=el('aside',''),dockNav=el('nav',''),dockBody=el('section','')
@@ -4246,6 +4311,16 @@ scroller.addEventListener('pointerdown',e=>{
  frame.onpointercancel=()=>{endPicture();drawSlot(slot)}
 },true)
 
+
+paths.person='M17 8a5 5 0 1 1-10 0 5 5 0 0 1 10 0M3.5 21a8.5 6.5 0 0 1 17 0Z'
+function accountIcon(button,photo){
+ button.ariaLabel='Account'
+ button.replaceChildren(icon('person'))
+ if(!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//i.test(photo))return
+ const image=el('img','');image.alt='';image.referrerPolicy='no-referrer'
+ image.onerror=()=>image.replaceWith(icon('person'))
+ image.src=photo;button.replaceChildren(image)
+}
 
 // PDF references identify the same source annotation across devices and reloads.
 // Keep the original PDF bytes intact. Only user edits enter the event stream.
@@ -4721,7 +4796,7 @@ async function useSpace(next){
  for(const tab of [...opened.values()])if(!keep.has(tab.book.id))await closeBook(tab)
  resetProfileUI();spaceEpoch++;space=next;seq=0;active=''
  deviceIds.clear();accountIds.clear()
- books.clear();lists.clear();parents.clear();undoStack.length=redoStack.length=0
+ books.clear();lists.clear();folderColors.clear();parents.clear();undoStack.length=redoStack.length=0
  $('#search').value=''
  await sync()
  for(const tab of opened.values()){
@@ -4756,7 +4831,7 @@ function cloudPanel(){
  }else{
  box.append(button('Sync now',run(async()=>{close();try{await syncCloud(p)}catch(e){toast(e.message);throw e}})),button(cloudPrefs.autoSync==='off'?'Enable automatic sync':'Pause automatic sync',run(()=>{cloudPrefs.autoSync=cloudPrefs.autoSync==='off'?'on':'off'})),button('Disconnect',run(async()=>{
  await nativeCall('auth',{provider:p,mode:'disconnect'})
- clearGoogleStorage();delete cloudPrefs.provider;delete cloudPrefs.synced;delete cloudPrefs.librarySpace;await useSpace('');cloudMessage='Disconnected. Local and cloud copies were kept.'
+ clearGoogleStorage();delete cloudPrefs.remoteFiles;delete cloudPrefs.provider;delete cloudPrefs.synced;delete cloudPrefs.librarySpace;await useSpace('');cloudMessage='Disconnected. Local and cloud copies were kept.'
  })))
  }
  box.append(button('Choose what syncs',()=>selectivePanel()),button('Sync conflicts',()=>conflictPanel()))
@@ -4794,14 +4869,18 @@ async function cloudFolder(provider,token){
  }while(url)
  return items
  }
- let folder
+ let folder,folderPath='Google Drive / My Drive / Lumos'
  if(google){
  const existing=await list("name='Lumos' and mimeType='application/vnd.google-apps.folder'")
  folder=existing[0]?.id
  if(!folder)folder=(await (await request(drive,'POST',JSON.stringify({name:'Lumos',mimeType:'application/vnd.google-apps.folder'}),'application/json')).json()).id
- }else folder=(await (await request(graph+'/special/approot')).json()).id
+ }else{
+  const root=await (await request(graph+'/special/approot')).json()
+  folder=root.id
+  folderPath='OneDrive'+(root.parentReference?.path?.split(':').pop()||'')+'/'+(root.name||'App folder')
+ }
  const files=new Map((await list("'"+folder+"' in parents")).map(f=>[f.name,f.id]))
- return {folderId:folder,files,async get(name){
+ return {folderId:folder,folderPath,files,async get(name){
  const id=encodeURIComponent(files.get(name))
  if(google)return request(drive+'/'+id+'?alt=media')
  const item=await (await request(graph+'/items/'+id+'?$select=id,@microsoft.graph.downloadUrl')).json()
@@ -4910,7 +4989,7 @@ async function reconcile(folder){
  if(missing)await window.lumos.put(bytes,e.title,true)
  else await localApi('pdf?title='+encodeURIComponent(e.title)+'&owner='+encodeURIComponent(space),bytes)
  if(typeof mirrorDownload==='function')await mirrorDownload(e,bytes)
- }else if(!folder.files.has(file))await folder.put(file,await nativeCall('pdf',e.id),'application/pdf')
+ }else if(!folder.files.has(file)){await folder.put(file,await nativeCall('pdf',e.id),'application/pdf');folder.files.set(file,null)}
  }
  const currentLocal=await local(),changes=[]
  for(const [key,e] of known){
@@ -4956,6 +5035,7 @@ async function syncCloud(provider,connect=false,onAuthorized){
  await useSpace(owner)
  const beforeDigest=cloudPrefs.lastDigest
  await reconcile(folder)
+ try{cloudPrefs.remoteFiles=JSON.stringify({provider,path:folder.folderPath,files:[...folder.files.keys()].filter(name=>name.endsWith('.pdf'))})}catch{delete cloudPrefs.remoteFiles}
  if(provider==='google'&&beforeDigest!==cloudPrefs.lastDigest)checkGoogleStorage(token)
  cloudPrefs.synced='Last synced '+new Date().toLocaleString()
  cloudMessage=''
@@ -5112,7 +5192,7 @@ async function prepareOffline(){
    if(worker.state==='redundant'&&!registration.active)offlineLabel.textContent='Offline setup failed · reload online'
   })
   await navigator.serviceWorker.ready
-  offlineLabel.textContent='Ready offline · 1.10.0'
+  offlineLabel.textContent='Ready offline · 1.11.0'
   navigator.storage?.persist?.().catch(()=>{})
  }catch{offlineLabel.textContent='Offline setup unavailable · use HTTPS'}
 }
@@ -5146,7 +5226,7 @@ window.lumos.authorize=async({mode})=>{
   client.requestAccessToken({prompt:'select_account'})
  })
  const token=response.access_token
- const check=await fetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,displayName)',{headers:{Authorization:'Bearer '+token}})
+ const check=await fetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,displayName,photoLink)',{headers:{Authorization:'Bearer '+token}})
  if(!check.ok)throw Error('Cannot verify your Drive account. Check that the Drive API is enabled.')
  const {user}=await check.json()
  if(!user?.permissionId)throw Error('Cannot verify your Drive account.')
@@ -5154,6 +5234,7 @@ window.lumos.authorize=async({mode})=>{
  if(!cloudPrefs.driveUser&&!accountOnly&&!confirm((syncPreference()?'Sync selected PDFs and collections':'Sync all local PDFs, annotations, collections and reading progress')+' with the Lumos folder on '+(user.displayName||'this account')+'’s Google Drive?'))throw Error('Sync cancelled.')
  if(!cloudPrefs.driveUser)cloudPrefs.deviceSync=accountOnly?'off':'on'
  cloudPrefs.driveUser=user.permissionId;cloudPrefs.driveName=user.displayName||'Google Drive'
+ cloudPrefs.drivePhoto=user.photoLink||"";accountIcon(accountButton,cloudPrefs.drivePhoto);accountButton.title=cloudPrefs.driveName
  driveSession={token,until:Date.now()+Number(response.expires_in)*1000-60000}
  return token
 }
@@ -5166,7 +5247,7 @@ async function signOutWeb(){
  accountBusy=true
  try{
   driveSession=null;cloudMessage='';clearGoogleStorage()
-  for(const key of ['provider','driveUser','driveName','lastDigest','synced','librarySpace','selection'])delete cloudPrefs[key]
+  for(const key of ['provider','drivePhoto','remoteFiles','driveUser','driveName','lastDigest','synced','librarySpace','selection'])delete cloudPrefs[key]
   await useSpace('')
   ipadSync()
   return true
@@ -5214,6 +5295,7 @@ function drivePanel(account=false){
 }
 driveButton.onclick=()=>drivePanel(false)
 function ipadSync(){
+ accountIcon(accountButton,cloudPrefs.drivePhoto)
  accountButton.title=cloudPrefs.driveName||'Sign in with Google'
  if(!document.hidden&&hasDrive()&&cloudPrefs.driveUser)automaticSync()
  driveButton.textContent=syncing?'Syncing…':cloudPrefs.driveUser&&!hasDrive()?'Reconnect Drive':cloudMessage?'Check sync':'Cloud & sync'
