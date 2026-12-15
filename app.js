@@ -45,12 +45,12 @@ function apply(e){
  switch(e.type){
  case 'skip':break
  case 'meta':if(b){b.tags=Array.isArray(e.tags)?e.tags.filter(t=>typeof t==='string'):[];b.favorite=!!e.favorite}break
- case 'book':if(books.has(e.id))break;books.set(e.id,{...e,page:1,lists:new Set(),marks:new Map()});break
+ case 'book':if(books.has(e.id))break;books.set(e.id,{...e,page:1,lists:new Set(),marks:new Map(),pdfOriginal:new Map(),pdfErased:new Set()});break
  case 'list':lists.set(e.id,e.title);parents.set(e.id,e.parent||'');break
  case 'member':if(!b)break;if(e.on)b.lists.add(e.list);else b.lists.delete(e.list);break
  case 'page':if(!b)break;b.page=e.page;break
- case 'erase':if(!b)break;b.marks.delete(e.mark);break
- default:if(b)b.marks.set(e.mark,e)
+ case 'erase':if(!b)break;if(e.mark?.startsWith(pdfMarkPrefix)&&e.mark.length===36&&!e.mark.includes('-'))b.pdfErased.add(e.mark);b.marks.delete(e.mark);break
+ default:if(b){b.pdfErased.delete(e.mark);b.marks.set(e.mark,e)}
  }}
 async function sync(){
  const epoch=installed?spaceEpoch:0
@@ -185,8 +185,12 @@ $('#files').onchange=async e=>{
 function setMarker(on){endPicture();cancelPlacement();commentMode=false;$('#comment').classList.remove('on');$('#scroll').classList.remove('commentMode');modeUI('');resetEdit();stopErasing();textTool="";clearTimeout(touchApply);$("#scroll").classList.remove("textTool");cancelPen();writing=false;penPanel.hidden=true;penUI();picking='';marker=on;updateTools();updateDrawing()}
 
 
-$('#marks').onclick=()=>{
- const box=modal('Annotations')
+$('#marks').onclick=async()=>{
+ const box=modal('Annotations'),loading=el('p','Loading annotations…')
+ box.append(loading)
+ try{await indexDocumentMarks(current,doc)}catch{}
+ if(!loading.isConnected||!dialog.open)return
+ loading.remove()
  if(!current.marks.size)box.append(el('p','Highlight a passage or place a comment.'))
  for(const m of current.marks.values()){
  const row=el('header','')
@@ -196,9 +200,11 @@ $('#marks').onclick=()=>{
  if(m.kind!=='nativeText')row.lastChild.before(tint);box.append(row)}
 }
 function rect([x,y,w,h],m={style,color},over=layer){
+ if(m.style==='Squiggly'){y+=h*.82;h=Math.max(h*.14,3/Math.max(1,over.offsetHeight))}
  if(m.style==='Underline'||m.style==='Strike'){y+=m.style==='Underline'?h*.88:h*.48;h=m.style==='Underline'?Math.max(h*.095,2/Math.max(1,over.offsetHeight)):Math.max(h*.065,1.5/Math.max(1,over.offsetHeight))}
  const n=el('i','');if(m.mark)n.dataset.mark=m.mark;Object.assign(n.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'})
  if(/^#[a-f0-9]{6}$/i.test(m.color))n.style.background=m.color+(m.style==='Highlight'?'99':'ff')
+ if(m.style==='Squiggly'){n.style.color=n.style.backgroundColor;n.style.background='transparent';n.style.backgroundImage='radial-gradient(ellipse at top, transparent 39%, currentColor 42% 60%, transparent 63%)';n.style.backgroundSize='7px 100%'}
  over.append(n);return n}
 function overlay(){
  if(!current)return
@@ -305,6 +311,7 @@ function output(box,make){
  status.textContent='Preparing PDF…'
  try{
  const source=await PDFLib.PDFDocument.load(await doc.getData())
+ await writePdfMarks(source,doc,book)
  const result=await make(source)
  const data=await result.save()
  if(library){
@@ -856,7 +863,7 @@ document.addEventListener('pointerdown',e=>{
 function inkPath(m){
  const path=svgNode('path')
  path.setAttribute('stroke',/^#[a-f0-9]{6}$/i.test(m.color)?m.color:'#17212b')
- path.setAttribute('stroke-width',penSizes.includes(m.weight)?m.weight:1.5)
+ path.setAttribute('stroke-width',Number.isFinite(m.weight)?Math.max(.5,Math.min(50,m.weight)):1.5)
  if(Number.isFinite(m.inkOpacity))path.setAttribute('stroke-opacity',clamp(m.inkOpacity))
  path.setAttribute('data-id',m.mark);path.markSource=m
  return path
@@ -994,7 +1001,12 @@ document.addEventListener('keydown',e=>{
  
  if(['+','=','-','0'].includes(key)){e.preventDefault();if(key==='0')$('#zoom').click();else zoomTo(scale+(key==='-'?-.25:.25))}
 })
-function inkCurve(m,points,w,h){if(m.pressures?.length&&points.length>2)return pressurePath(m,points,w,h);return m?.inkCurve===1?ipadCurve(points,w,h):smooth(points,w,h)}
+function inkCurve(m,points,w,h){if(m.pdfRef){
+ const path=[]
+ for(let i=0;i<points.length;i+=2)path.push((i?'L':'M')+points[i]*w/10000+' '+points[i+1]*h/10000)
+ return path.join(' ')+(points.length===2?' l.01 0':'')
+ }
+ if(m.pressures?.length&&points.length>2)return pressurePath(m,points,w,h);return m?.inkCurve===1?ipadCurve(points,w,h):smooth(points,w,h)}
 function smooth(points,w,h){
  const a=[]
  for(let i=0;i<points.length;i+=2){
@@ -1059,8 +1071,10 @@ async function exportMarked(asCopy=false,sharing=false,printing=false){
  if(ipadUI)await applyNative(tab,false)
  const source=tab.doc
  const lib=PDFLib,pdfOut=await lib.PDFDocument.load(await source.getData()),ctx=pdfOut.context
+ await writePdfMarks(pdfOut,source,book)
  const byPage=new Map()
  for(const m of book.marks.values()){
+ if(m.pdfRef)continue
  if(!byPage.has(m.page))byPage.set(m.page,[])
  byPage.get(m.page).push(m)
  }
@@ -1074,6 +1088,7 @@ async function exportMarked(asCopy=false,sharing=false,printing=false){
  const hex=/^#[a-f0-9]{6}$/i.test(m.color)?m.color:'#ffdf38'
  const c=lib.rgb(...hex.slice(1).match(/../g).map(n=>parseInt(n,16)/255))
  if(m.kind==='nativeText')continue
+ if(m.parts?.length&&['Highlight','Underline','Strike'].includes(m.style)&&/^#[0-9a-f]{6}$/i.test(m.color)){addTextMarkup(out,m,v);continue}
  if(m.kind==='shape'){out.drawSvgPath(objectPath(m,w,h),{...at(0,0),scale:unit,rotate,borderColor:c,borderWidth:m.weight});continue}
  if(m.kind==='image'){
   const [x,y,a,b]=m.rect
@@ -1189,7 +1204,9 @@ async function loadSlot(slot){
  :Math.min(devicePixelRatio,2,3200/w,Math.sqrt(9000000*slot.base.width/slot.base.height)/w)
  const v=p.getViewport({scale:w*ratio/slot.base.width}),canvas=el('canvas','')
  canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height)
- slot.job=p.render({canvasContext:canvas.getContext('2d'),viewport:v})
+ const embedded=await pageMarkup(current,p).catch(()=>null)
+ if(stale())return
+ slot.job=p.render({canvasContext:canvas.getContext('2d'),viewport:v,...embedded?.options})
  await slot.job.promise
  if(stale())return
  slot.oldScale=renderScale;slot.canvas=canvas;slot.words=el('div','');slot.words.className='words'
@@ -1202,7 +1219,7 @@ async function loadSlot(slot){
  if(slot===activeSlot)activate(slot)
  slot.embeddedComments=[]
  drawSlot(slot)
- readEmbeddedComments(slot,p,stale).catch(()=>{})
+ readEmbeddedComments(slot,p,stale,embedded).catch(()=>{})
  const text=await p.getTextContent()
  if(stale())return
  const textViewport=p.getViewport({scale:w/slot.base.width})
@@ -1835,6 +1852,7 @@ function saveRub(session){
  if(!parts.length)after.push(removeEvent(m))
  for(let i=0;i<parts.length;i++){
  const changed={...m,points:parts[i],mark:i?uuid():m.mark}
+ if(i)delete changed.pdfRef
  after.push(changed)
  if(i)before.push(removeEvent(changed))
  }
@@ -1870,6 +1888,7 @@ function pickMark(slot,m,e,hits=[m]){
  const move=button('Move',()=>{menu.hidden=true;toast('Drag the selected ink to move it.')})
  move.id='moveInk';controls.append(move)
  }
+ if(m.pdfRef&&m.parts)controls.append(button('Edit',()=>editPdfMarkup(m)))
  const del=button('Delete',()=>removeSelected(m));del.className='deleteMark';controls.append(del)
  if(m.kind==='image'){controls.prepend(button('Edit image',()=>editPicture(slot,m)));menu.replaceChildren(el('strong','Image'),controls)}
  else menu.replaceChildren(title,colors(m.color||'#ffdf38',choose),controls)
@@ -2402,18 +2421,18 @@ function finishComment(action='save'){
  if(!commentEditor)return
  const {panel,field,mark,existing}=commentEditor
  commentEditor=null;panel.remove()
- if(action==='cancel')return
+ if(action==='cancel'||mark.embedded)return
  if(action==='delete'){if(existing)save(removeEvent(mark));return}
  if(field.value.trim()&&(field.value!==mark.text||panel.dataset.moved))save({...mark,text:field.value})
 }
-async function readEmbeddedComments(slot,p,stale){
- const items=await p.getAnnotations({intent:'display'})
+async function readEmbeddedComments(slot,p,stale,embedded){
+ const items=embedded?.items||await p.getAnnotations({intent:'display'})
  if(stale())return
  const v=p.getViewport({scale:1})
  addPageLinks(slot,items,v)
  slot.embeddedComments=[]
  for(const a of items){
- if(a.subtype!=='Text'||!a.rect||!a.contentsObj?.str)continue
+ if(embedded?.refs.has(a.id)||a.subtype!=='Text'||!a.rect||!a.contentsObj?.str)continue
  const [x,y]=v.convertToViewportPoint((a.rect[0]+a.rect[2])/2,(a.rect[1]+a.rect[3])/2)
  slot.embeddedComments.push({kind:'comment',page:slot.num,embedded:true,mark:'embedded-'+a.id,text:a.contentsObj.str,color:'#ffcc4d',x:clamp(x/v.width),y:clamp(y/v.height)})
  }
@@ -3167,7 +3186,7 @@ function aboutLumos(){
  const box=modal('About Lumos')
  const panel=el('section','');panel.className='aboutLumos'
  const badge=el('img','');badge.src=ipadUI?'./icon192.png':'/icon192.png';badge.alt=''
- panel.append(badge,el('h3','Lumos PDF Reader'),el('small','Version 1.8.1'),el('p','Read, annotate, and organize your PDFs on Windows, Android, and the web. Work offline, write with a pen, and keep your library in sync with optional Google Drive integration.'),el('strong','Created by Elmul'))
+ panel.append(badge,el('h3','Lumos PDF Reader'),el('small','Version 1.9.0'),el('p','Read, annotate, and organize your PDFs on Windows, Android, and the web. Work offline, write with a pen, and keep your library in sync with optional Google Drive integration.'),el('strong','Created by Elmul'))
  panel.append(button('Third-party licenses',()=>{
   const list=modal('Third-party licenses')
   for(const [name,text] of Object.entries(readerLicenses)){
@@ -3836,11 +3855,18 @@ async function historyPanel(b){
  box.append(el('p','Restore edits and annotations on this device. Use Save to write the restored version to the linked file.'),list)
  const rows=await api('events?after=0')
  const events=rows.map(r=>JSON.parse(r.payload)).filter(e=>e.id===b.id&&['highlight','note','erase'].includes(e.type))
+ if(events.some(e=>e.pdfRef||e.mark?.startsWith(pdfMarkPrefix))){
+  let job
+  try{
+   const source=opened.get(b.id)?.doc||await (job=pdf.getDocument(options(await api('pdf?id='+b.id)))).promise
+   await indexDocumentMarks(b,source)
+  }finally{await job?.destroy()}
+ }
  const snapshot=[...b.marks.values()]
  async function restore(i){
   if(books.get(b.id)!==b||snapshot.length!==b.marks.size||snapshot.some(m=>b.marks.get(m.mark)!==m))return toast('History changed. Reopen it to restore.')
   if(!confirm('Restore this version? Your current edits will stay in history.'))return
-  const marks=new Map()
+  const marks=new Map(b.pdfOriginal)
   for(const e of events.slice(0,i))if(e.type==='erase')marks.delete(e.mark);else marks.set(e.mark,e)
   const before=[],after=[]
   for(const mark of new Set([...marks.keys(),...b.marks.keys()])){
@@ -3949,7 +3975,7 @@ async function conflictPanel(){
   row.append(actions(button('Keep device',()=>resolve('local')),button('Use cloud',()=>resolve('remote'))));root.append(row)
  }
 }
-const lumosVersion='1.8.1'
+const lumosVersion='1.9.0'
 function dueUpdate(version,now=Date.now()){
  const prior=JSON.parse(localStorage.updateNotice||'null')
  if(prior?.version===version&&(prior.count>=2||now-prior.time<7*86400000))return false
@@ -4050,6 +4076,7 @@ if(desktopUI){
     if(key==='contents')outlinePanel(list)
     else{
      const bookmarks=key==='bookmarks'
+     if(!bookmarks)indexDocumentMarks(current,doc).then(()=>{if(list.isConnected)refreshDock?.()}).catch(()=>{})
      refreshDock=()=>{
      list.replaceChildren(button(bookmarks?'＋ Bookmark page':'Manage annotations',()=>commands.get(key).click()))
      for(const m of [...current.marks.values()].sort((a,b)=>a.page-b.page)){
@@ -4184,6 +4211,237 @@ scroller.addEventListener('pointerdown',e=>{
  frame.onpointercancel=()=>{endPicture();drawSlot(slot)}
 },true)
 
+
+// PDF references identify the same source annotation across devices and reloads.
+// Keep the original PDF bytes intact. Only user edits enter the event stream.
+const pdfMarkPrefix='ed1a0000'
+function pdfMarkId(page,ref,stroke=0){
+ const match=/^(\d+)R(\d*)$/.exec(ref)
+ if(!match)return null
+ return pdfMarkPrefix+[page,+match[1],+match[2],stroke].map((v,i)=>v.toString(16).padStart(i===2?4:8,'0')).join('')
+}
+const pdfTextStyles=Object.freeze({__proto__:null,Highlight:'Highlight',Underline:'Underline',StrikeOut:'Strike',Squiggly:'Squiggly'})
+function convertPdfMarks(book,p,a){
+ const page=p.pageNumber,mark=pdfMarkId(page,a.id)
+ if(!mark||!a.rect||a.annotationFlags&(1|2|32|64|128|512)||a.inReplyTo)return []
+ const v=p.getViewport({scale:1})
+ const point=(x,y)=>{
+  const [u,t]=v.convertToViewportPoint(x,y)
+  return [clamp(u/v.width),clamp(t/v.height)]
+ }
+ const bounds=coords=>{
+  const xs=[],ys=[]
+  for(let i=0;i<coords.length;i+=2){
+   const [x,y]=point(coords[i],coords[i+1]);xs.push(x);ys.push(y)
+  }
+  const x=Math.min(...xs),y=Math.min(...ys)
+  return [x,y,Math.max(...xs)-x,Math.max(...ys)-y]
+ }
+ const text=a.contentsObj?.str||''
+ const color=a.color?.length===3?'#'+Array.from(a.color,c=>c.toString(16).padStart(2,'0')).join(''):a.subtype==='Text'||a.subtype==='Highlight'?'#ffdf38':'#252525'
+ const rect=bounds(a.rect)
+ if(!rect.every(Number.isFinite))return []
+ const m={id:book.id,page,mark,type:'highlight',pdfRef:a.id,color,rect}
+ const style=pdfTextStyles[a.subtype]
+ if(style){
+  const parts=[],q=a.quadPoints
+  if(q?.length%8===0)for(let i=0;i<q.length;i+=8){
+   const r=bounds(q.slice(i,i+8))
+   if(r.every(Number.isFinite)&&r[2]&&r[3])parts.push(r)
+  }
+  if(!parts.length)parts.push(rect)
+  return [{...m,style,parts,rect:parts[0],excerpt:a.overlaidText||'',pdfNote:text}]
+ }
+ if(a.subtype==='Text'&&text.length<=2000){
+  delete m.rect
+  return [{...m,type:'note',kind:'comment',text,x:rect[0]+rect[2]/2,y:rect[1]+rect[3]/2}]
+ }
+ const weight=Math.max(.5,Math.min(50,(a.borderStyle?.width||1)*(v.userUnit||1)))
+ if(a.subtype==='Ink'&&a.inkLists?.length){
+  const strokes=[]
+  for(const [i,run] of a.inkLists.entries()){
+   if(!run.length||run.length%2||!run.every(Number.isFinite))return []
+   const points=[]
+   for(let k=0;k<run.length;k+=2)points.push(...point(run[k],run[k+1]).map(t=>Math.round(t*10000)))
+   strokes.push({...m,mark:pdfMarkId(page,a.id,i),style:'Pen',weight,points,inkOpacity:a.opacity??1})
+  }
+  return strokes
+ }
+ if(['Square','Circle','Line'].includes(a.subtype)&&!a.interiorColor){
+  const shape=a.subtype==='Square'?'Rectangle':a.subtype==='Circle'?'Ellipse':a.lineEndings?.[1]?.includes('Arrow')?'Arrow':'Line'
+  const line=a.lineCoordinates
+  if(line?.length===4){
+   const [x,y]=point(line[0],line[1]),[u,t]=point(line[2],line[3])
+   Object.assign(m,{rect:bounds(line),reverseX:x>u,reverseY:y>t})
+  }
+  return [{...m,style:shape,kind:'shape',shape,weight}]
+ }
+ return []
+}
+function indexPdfMarks(book,p,items){
+ const refs=new Set()
+ for(const a of items){
+  const marks=convertPdfMarks(book,p,a)
+  if(!marks.length)continue
+  refs.add(a.id)
+  for(const m of marks){
+   if(!book.pdfOriginal.has(m.mark))book.pdfOriginal.set(m.mark,m)
+   if(!book.pdfErased.has(m.mark)&&!book.marks.has(m.mark))book.marks.set(m.mark,book.pdfOriginal.get(m.mark))
+  }
+ }
+ return refs
+}
+async function pageMarkup(book,p){
+ const items=await p.getAnnotations({intent:'display'})
+ const refs=indexPdfMarks(book,p,items)
+ const options={}
+ if(refs.size){
+  // Preserve form fields, stamps, signatures and other unsupported appearances.
+  if(items.every(a=>refs.has(a.id)||a.subtype==='Popup'))options.annotationMode=pdf.AnnotationMode.DISABLE
+  else{
+   const ops=await p.getOperatorList(),skip=new Set()
+   let hidden=false
+   for(let i=0;i<ops.fnArray.length;i++){
+    if(ops.fnArray[i]===pdf.OPS.beginAnnotation)hidden=refs.has(ops.argsArray[i][0])
+    if(hidden)skip.add(i)
+    if(ops.fnArray[i]===pdf.OPS.endAnnotation)hidden=false
+   }
+   options.operationsFilter=i=>!skip.has(i)
+  }
+ }
+ return {items,refs,options}
+}
+async function indexDocumentMarks(book,source){
+ if(book.pdfIndexed)return
+ const types=new Set(['HIGHLIGHT','UNDERLINE','STRIKEOUT','SQUIGGLY','TEXT','INK','SQUARE','CIRCLE','LINE'].map(k=>pdf.AnnotationType[k]))
+ const items=await source.getAnnotationsByType(types,new Set())
+ const pages=new Map()
+ for(const a of items||[]){
+  if(!pages.has(a.pageIndex))pages.set(a.pageIndex,[])
+  pages.get(a.pageIndex).push(a)
+ }
+ for(const [i,group] of pages)indexPdfMarks(book,await source.getPage(i+1),group)
+ book.pdfIndexed=true
+}
+
+// Write through to the original dictionaries. Keep author, replies, quads and
+// unrelated metadata. A stale appearance would conceal the new annotation color.
+// Keep new text markup editable in other readers and in reimported copies too.
+function addTextMarkup(out,m,v){
+ const ctx=out.doc.context,quad=[],xs=[],ys=[]
+ for(const [x,y,w,h] of m.parts||[m.rect]){
+  for(const [u,t] of [[x,y],[x+w,y],[x,y+h],[x+w,y+h]]){
+   const [a,b]=v.convertToPdfPoint(u*v.width,t*v.height)
+   quad.push(a,b);xs.push(a);ys.push(b)
+  }
+ }
+ if(!quad.length)return
+ const rgb=m.color.slice(1).match(/../g).map(x=>parseInt(x,16)/255)
+ const obj=ctx.obj({Type:'Annot',Subtype:m.style==='Strike'?'StrikeOut':m.style,Rect:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],QuadPoints:quad,C:rgb,F:4,P:out.ref,CA:m.style==='Highlight'?.55:1})
+ pdfMarkupAppearance(ctx,obj,m,rgb,v)
+ out.node.addAnnot(ctx.register(obj))
+}
+function pdfMarkupAppearance(ctx,obj,m,rgb,v){
+ const name=PDFLib.PDFName.of
+ const values=k=>obj.lookupMaybe(name(k),PDFLib.PDFArray)?.asArray().map(n=>ctx.lookup(n).asNumber())
+ const rect=values('Rect'),q=values('QuadPoints')
+ if(!rect||!q?.length||q.length%8||m.style==='Squiggly')return
+ const ops=['q /GS gs',rgb.join(' ')+' rg']
+ for(let i=0;i<q.length;i+=8){
+  const corners=[0,2,4,6].map(j=>v.convertToViewportPoint(q[i+j],q[i+j+1]))
+  corners.sort((a,b)=>a[1]-b[1])
+  const [tl,tr]=corners.slice(0,2).sort((a,b)=>a[0]-b[0]),[bl,br]=corners.slice(2).sort((a,b)=>a[0]-b[0])
+  const high=m.style==='Highlight',under=m.style==='Underline'
+  const lo=high?0:under?.825:.455,hi=high?1:under?.92:.52
+  const at=(a,b,t)=>v.convertToPdfPoint(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t).map(n=>n.toFixed(4)).join(' ')
+  ops.push(at(tl,bl,lo)+' m '+at(tr,br,lo)+' l '+at(tr,br,hi)+' l '+at(tl,bl,hi)+' l h f')
+ }
+ const alpha=obj.lookupMaybe(name('CA'),PDFLib.PDFNumber)?.asNumber()??1
+ const gs={Type:'ExtGState',BM:m.style==='Highlight'?'Multiply':'Normal',ca:alpha}
+ const stream=ctx.flateStream(ops.join('\n')+'\nQ',{Type:'XObject',Subtype:'Form',BBox:rect,Resources:{ExtGState:{GS:gs}}})
+ obj.set(name('AP'),ctx.obj({N:ctx.register(stream)}))
+}
+async function writePdfMarks(out,source,book){
+ const {PDFName,PDFDict,PDFRef,PDFHexString,PDFArray}=PDFLib,name=PDFName.of,ctx=out.context
+ const dirty=new Set()
+ for(const m of book.marks.values())if(m.pdfRef&&m!==book.pdfOriginal.get(m.mark))dirty.add(m.page)
+ for(const id of book.pdfErased)dirty.add(parseInt(id.slice(8,16),16))
+ for(const n of dirty){
+  if(!Number.isInteger(n)||n<1||n>source.numPages)continue
+  const p=await source.getPage(n),v=p.getViewport({scale:1})
+  const annots=out.getPage(n-1).node.Annots()
+  if(!annots)continue
+  const removed=new Set(),extra=[]
+  const point=(x,y)=>v.convertToPdfPoint(x*v.width,y*v.height)
+  for(let i=annots.size()-1;i>=0;i--){
+   const ref=annots.get(i)
+   if(!(ref instanceof PDFRef))continue
+   const key=ref.objectNumber+'R'+(ref.generationNumber||'')
+   const id=pdfMarkId(n,key),obj=ctx.lookup(ref)
+   if(!(obj instanceof PDFDict))continue
+   const subtype=obj.get(name('Subtype'))?.decodeText?.()
+   const runs=subtype==='Ink'?obj.lookupMaybe(name('InkList'),PDFArray):null
+   const ids=Array.from({length:runs?.size()||1},(_,j)=>pdfMarkId(n,key,j))
+   if(!ids.some(k=>book.pdfErased.has(k)||book.marks.has(k)&&book.marks.get(k)!==book.pdfOriginal.get(k)))continue
+   if(!book.pdfOriginal.has(id))indexPdfMarks(book,p,await p.getAnnotations())
+   if(!book.pdfOriginal.has(id))throw Error('Could not match the original annotation on page '+n+'.')
+   const live=ids.map(k=>book.marks.get(k)).filter(Boolean)
+   if(!live.length){
+    removed.add(ref);annots.remove(i);continue
+   }
+   const template=runs?obj.clone():null
+   for(const [j,m] of live.entries()){
+    const original=book.pdfOriginal.get(m.mark)
+    if(!original||m.pdfRef!==key)throw Error('Annotation reference changed. Reopen this PDF.')
+    const target=j?template.clone():obj
+    const set=(k,value)=>target.set(name(k),ctx.obj(value))
+    if(j){target.delete(name('Popup'));target.delete(name('NM'));extra.push(ctx.register(target))}
+    const rgb=m.color.slice(1).match(/../g).map(x=>parseInt(x,16)/255)
+    const repaint=m.color!==original.color||m.style!==original.style||!!runs
+    if(repaint){
+     set('C',rgb);target.delete(name('AP'))
+     if(pdfTextStyles[subtype]){
+      set('Subtype',m.style==='Strike'?'StrikeOut':m.style)
+      pdfMarkupAppearance(ctx,target,m,rgb,v)
+     }
+    }
+    if(m.kind==='comment'){
+     if(m.x!==original.x||m.y!==original.y){
+      const [x,y]=point(m.x,m.y),d=9/(v.userUnit||1)
+      set('Rect',[x-d,y-d,x+d,y+d])
+     }
+     if(m.text!==original.text){target.delete(name('RC'));set('Contents',PDFHexString.fromText(m.text))}
+    }else if(pdfTextStyles[subtype]&&m.pdfNote!==original.pdfNote){target.delete(name('RC'));set('Contents',PDFHexString.fromText(m.pdfNote||''))}
+    if(runs){
+     const pts=[],pad=m.weight/(v.userUnit||1)
+     let l=Infinity,b=Infinity,r=-Infinity,t=-Infinity
+     for(let k=0;k<m.points.length;k+=2){
+      const [x,y]=point(m.points[k]/10000,m.points[k+1]/10000)
+      pts.push(x,y);l=Math.min(l,x);b=Math.min(b,y);r=Math.max(r,x);t=Math.max(t,y)
+     }
+     set('InkList',[pts]);set('Rect',[l-pad,b-pad,r+pad,t+pad])
+    }
+   }
+  }
+  for(let i=annots.size()-1;i>=0;i--){
+   const obj=ctx.lookup(annots.get(i))
+   if(obj instanceof PDFDict&&removed.has(obj.get(name('Parent'))))annots.remove(i)
+  }
+  for(const ref of extra)annots.push(ref)
+ }
+}
+function editPdfMarkup(m){
+ hideMenu()
+ const box=modal('Edit annotation'),field=el('textarea',''),style=el('select','')
+ field.placeholder='Add a comment';field.ariaLabel='Annotation comment';field.value=m.pdfNote||''
+ style.ariaLabel='Markup style'
+ for(const [value,label] of [['Highlight','Highlight'],['Underline','Underline'],['Strike','Strikethrough'],['Squiggly','Wavy underline']])style.add(new Option(label,value,false,value===m.style))
+ box.append(style,field,button('Apply',async()=>{
+  if(current?.marks.get(m.mark)!==m)return toast('This annotation changed. Select it again.')
+  if(style.value!==m.style||field.value!==m.pdfNote)await save({...m,style:style.value,pdfNote:field.value})
+  close()
+ }))
+}
 
 
 const mobile=window.LumosAndroid
@@ -4704,7 +4962,7 @@ async function prepareOffline(){
    if(worker.state==='redundant'&&!registration.active)offlineLabel.textContent='Offline setup failed · reload online'
   })
   await navigator.serviceWorker.ready
-  offlineLabel.textContent='Ready offline · 1.8.1'
+  offlineLabel.textContent='Ready offline · 1.9.0'
   navigator.storage?.persist?.().catch(()=>{})
  }catch{offlineLabel.textContent='Offline setup unavailable · use HTTPS'}
 }
