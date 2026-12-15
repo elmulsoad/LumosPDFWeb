@@ -2776,8 +2776,9 @@ function clearFingerSelection(){
 }
 // The installed web app shares its layout with iPad, even on Windows.
 const windowsMouse=desktopUI||(ipadUI&&/^Win/i.test(navigator.userAgentData?.platform||navigator.platform))
-if(windowsMouse||(androidUI&&!ipadUI))installFingerText()
+if(androidUI)installFingerText()
 function installFingerText(){
+ const mouseLayout=desktopUI||ipadUI
  let press,timer,frame,dragging,geometry
  const segment=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null
  const words=segment&&new Intl.Segmenter(undefined,{granularity:'word'})
@@ -2795,15 +2796,19 @@ function installFingerText(){
     runs.push({span,left:b.left-pageBox.left,right:b.right-pageBox.left,top:b.top-pageBox.top,bottom:b.bottom-pageBox.top})
    }
    geometry={width:pageBox.width,words:slot.words,runs}
-   if(windowsMouse)geometry.lines=visualLines(runs)
+   if(mouseLayout)geometry.lines=visualLines(runs,pageBox.width)
   }
   let best=Infinity,run
+  const column=dragging?.fixed.run.column
   for(const b of geometry.runs){
+   if(column&&column!==b.column)continue
    const dx=Math.max(0,b.left-x,x-b.right),dy=Math.max(0,b.top-y,y-b.bottom)
    if(initial&&(dx>10||dy>6))continue
-   const score=Math.abs(y-(b.top+b.bottom)/2)+dy*5+Math.min(dx,32)*.35+dx*.01
+   // At a ragged line ending prefer the nearest baseline, even in empty space.
+   const lateral=column?Math.min(dx*.35,(b.bottom-b.top)*.25)+dx*.0001:Math.min(dx,32)*.35+dx*.01
+   const score=Math.abs(y-(b.top+b.bottom)/2)+dy*5+lateral
    // A small dead band keeps the cursor on its line near the gap.
-   const adjusted=windowsMouse&&b.line===dragging?.line?score-Math.min(5,(b.bottom-b.top)*.22):score
+   const adjusted=mouseLayout&&b.line===dragging?.line?score-Math.min(5,(b.bottom-b.top)*.22):score
    if(adjusted<best){best=adjusted;run=b}
   }
   if(!run)return
@@ -2823,11 +2828,11 @@ function installFingerText(){
   let point
   best=Infinity
   for(const g of run.glyphs){
-   const dx=windowsMouse?Math.max(g.left-x,x-g.right,0):x-g.x
+   const dx=mouseLayout?Math.max(g.left-x,x-g.right,0):x-g.x
    const d=dx**2+(y-g.y)**2
    if(d<best){best=d;point={node,start:g.start,end:g.end,index:+run.span.dataset.run,run}}
   }
-  if(initial&&point&&!windowsMouse){
+  if(initial&&point&&!mouseLayout){
    const word=words?.segment(text).containing(point.start)
    if(word?.isWordLike){point.start=word.index;point.end=word.index+word.segment.length}
    else if(!words){
@@ -2835,7 +2840,7 @@ function installFingerText(){
     while(point.end<text.length&&!/\s/.test(text[point.end]))point.end++
    }
   }
-  if(windowsMouse&&dragging)dragging.line=run.line
+  if(mouseLayout&&dragging)dragging.line=run.line
   return point
  }
  function paint(fixed,point){
@@ -2883,7 +2888,7 @@ function installFingerText(){
  function cancel(){
   clearTimeout(timer);cancelAnimationFrame(frame);frame=0;press=dragging=geometry=null
  }
- if(windowsMouse){installMouseText();return}
+ if(mouseLayout){installMouseText();return}
  document.addEventListener('pointerdown',e=>{
   if(menu.contains(e.target)||colorDialog.contains(e.target)||e.target.closest('.touchRange'))return
   cancel();clearFingerSelection()
@@ -3003,9 +3008,66 @@ function installFingerText(){
  }
 }
 
+// A column gutter can be narrower than the usual gap between separate lines.
+// Find repeated right-column starts, then check for text down both sides.
+function detectColumns(rows,width){
+ if(rows.length<2)return
+ const h=rows.map(r=>r.height).sort((a,b)=>a-b)[Math.floor(rows.length/2)]
+ const candidates=new Map()
+ for(const row of rows){
+  let end=-Infinity
+  for(const b of row.items){
+   if(b.left>width*.3&&b.left<width*.74&&b.left-end>=h*.55){
+    const key=Math.round(b.left/(h*.45))
+    const c=candidates.get(key)||{x:b.left,count:0}
+    c.x=Math.min(c.x,b.left);c.count++;candidates.set(key,c)
+   }
+   end=Math.max(end,b.right)
+  }
+ }
+ let best
+ // Bound the work on pages containing many isolated glyphs or tables.
+ for(const c of [...candidates.values()].filter(c=>c.count>=2).sort((a,b)=>b.count-a.count).slice(0,8)){
+  const cut=c.x-h*.3,left=[],right=[],cross=[]
+  for(const row of rows){
+   let l=false,r=false,bridge=false,last=-Infinity
+   for(const b of row.items){
+    if(b.right<=cut){l=true;last=Math.max(last,b.right)}
+    else if(b.left>=cut){r=true;if(b.left-last<h*.5)bridge=true}
+    else bridge=true
+   }
+   if(bridge){cross.push(row.cy);continue}
+   if(l)left.push(row.cy)
+   if(r)right.push(row.cy)
+  }
+  // Match vertical neighbours rather than requiring identical baselines.
+  let j=0,pairs=0,top=Infinity,bottom=-Infinity
+  for(const y of left){
+   while(j<right.length&&right[j]<y-h)j++
+   if(j===right.length||right[j]>y+h)continue
+   top=Math.min(top,y,right[j]);bottom=Math.max(bottom,y,right[j++]);pairs++
+  }
+  const bridges=cross.filter(y=>y>=top&&y<=bottom).length
+  if(pairs<2||bridges>pairs*.4)continue
+  const score=pairs-bridges+Math.min(pairs,c.count)*.5
+  if(!best||score>best.score)best={cut,score,top,bottom,cross:new Set(cross)}
+ }
+ if(!best)return
+ // Keep full-width abstracts and headings outside the two-column body.
+ // Stop at a spanning row or a large vertical break when one side runs short.
+ let first=rows.findIndex(row=>row.cy>=best.top),last=rows.findIndex(row=>row.cy>=best.bottom)
+ while(first>0&&!best.cross.has(rows[first-1].cy)&&rows[first].cy-rows[first-1].cy<2.5*h)first--
+ while(last+1<rows.length&&!best.cross.has(rows[last+1].cy)&&rows[last+1].cy-rows[last].cy<2.5*h)last++
+ for(let i=first;i<=last;i++){
+  const row=rows[i]
+  if(best.cross.has(row.cy))continue
+  for(const b of row.items)b.column=b.left<best.cut?1:2
+ }
+}
+
 // PDF streams may alternate columns even when each paragraph reads vertically.
 // Group nearby spans into lines before walking between the two endpoints.
-function visualLines(runs){
+function visualLines(runs,width){
  const lines=[]
  for(const b of runs){
   b.height=b.bottom-b.top;b.cy=(b.top+b.bottom)/2
@@ -3019,12 +3081,14 @@ function visualLines(runs){
   }
   row.items.push(b)
  }
+ for(const row of rows)row.items.sort((a,b)=>a.left-b.left)
+ detectColumns(rows,width)
  let order=0
  for(const row of rows){
   let line
-  for(const b of row.items.sort((a,b)=>a.left-b.left)){
-   if(!line||b.left-line.right>row.height*1.7){
-    line={left:b.left,right:b.right,items:[],row,index:lines.length}
+  for(const b of row.items){
+   if(!line||line.column!==b.column||b.left-line.right>row.height*1.7){
+    line={column:b.column,left:b.left,right:b.right,items:[],row,index:lines.length}
     lines.push(line)
    }
    line.right=Math.max(line.right,b.right)
@@ -3039,7 +3103,9 @@ function visualSelection(slot,a,b,lines){
  const overlaps=(l,v)=>Math.min(l.right,v.right)>Math.max(l.left,v.left)
  for(let i=from.index;i<=to.index;i++){
   const l=lines[i]
-  if(l!==from&&l!==to&&!overlaps(l,from)&&!overlaps(l,to))continue
+  if(from.column&&to.column){
+   if(l.column!==from.column)continue
+  }else if(l!==from&&l!==to&&!overlaps(l,from)&&!overlaps(l,to))continue
   let line='',right
   for(const run of l.items){
    if(run.order<a.run.order||run.order>b.run.order)continue
@@ -3245,7 +3311,7 @@ function aboutLumos(){
  const box=modal('About Lumos')
  const panel=el('section','');panel.className='aboutLumos'
  const badge=el('img','');badge.src=ipadUI?'./icon192.png':'/icon192.png';badge.alt=''
- panel.append(badge,el('h3','Lumos PDF Reader'),el('small','Version 1.12.0'),el('p','Read, annotate, and organize your PDFs on Windows, Android, and the web. Work offline, write with a pen, and keep your library in sync with optional Google Drive integration.'),el('strong','Created by Elmul'))
+ panel.append(badge,el('h3','Lumos PDF Reader'),el('small','Version '+lumosVersion),el('p','Read, annotate, and organize your PDFs on Windows, Android, and the web. Work offline, write with a pen, and keep your library in sync with optional Google Drive integration.'),el('strong','Created by Elmul'))
  panel.append(button('Third-party licenses',()=>{
   const list=modal('Third-party licenses')
   for(const [name,text] of Object.entries(readerLicenses)){
@@ -4099,7 +4165,7 @@ async function conflictPanel(){
   row.append(actions(button('Keep device',()=>resolve('local')),button('Use cloud',()=>resolve('remote'))));root.append(row)
  }
 }
-const lumosVersion='1.12.0'
+const lumosVersion=desktopUI||ipadUI?'1.12.1':'1.12.0'
 function dueUpdate(version,now=Date.now()){
  const prior=JSON.parse(localStorage.updateNotice||'null')
  if(prior?.version===version&&(prior.count>=2||now-prior.time<7*86400000))return false
@@ -5236,7 +5302,7 @@ async function prepareOffline(){
    if(worker.state==='redundant'&&!registration.active)offlineLabel.textContent='Offline setup failed · reload online'
   })
   await navigator.serviceWorker.ready
-  offlineLabel.textContent='Ready offline · 1.12.0'
+  offlineLabel.textContent='Ready offline · 1.12.1'
   navigator.storage?.persist?.().catch(()=>{})
  }catch{offlineLabel.textContent='Offline setup unavailable · use HTTPS'}
 }
