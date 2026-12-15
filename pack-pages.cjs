@@ -5,6 +5,7 @@ const put=(f,data)=>fs.writeFileSync('public/'+f,data)
 fs.mkdirSync('public',{recursive:true})
 const manifest=JSON.parse(read('manifest.webmanifest'))
 manifest.start_url='./index.html'
+put('versions.json',read('versions.json'))
 put('manifest.webmanifest',JSON.stringify(manifest))
 for(const icon of ['icon192.png','icon512.png'])put(icon,fs.readFileSync(icon))
 const assets=JSON.parse(read('sw.js').match(/^const assets=(\[.*?\])\.map/m)[1])
