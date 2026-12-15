@@ -977,6 +977,31 @@ html body dialog #body .readingNav button,html body dialog #body .readingText+.a
 #body .fileLocation small{display:block;letter-spacing:0;margin:4px 0}
 #body .fileLocation strong:not(:first-child){display:block;margin-top:10px}
 
+#reader #markupPanel .phoneMarkKinds{margin:0;grid-template-columns:repeat(4,minmax(0,1fr))}
+#reader #markupPanel .phoneMarkKinds:has(>button:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
+#reader #markupPanel .phoneMarkKinds>div{position:relative;min-width:0}
+#reader #markupPanel .phoneMarkKinds>div .phoneAction{width:100%;height:100%}
+#reader #markupPanel .phoneMarkKinds>div .phoneAction svg{margin-right:8px}
+#reader #markupPanel .phoneMarkKinds .markArrow{position:absolute;right:0;top:0;width:32%;height:55%;min-height:0;padding:0;text-align:center;font:16px system-ui;color:inherit;background:transparent;border:none;box-shadow:none}
+#reader #markupPanel .phoneMarkKinds>div:has([aria-expanded=true]) .phoneAction{background:#259f892e;border-color:#269f89}
+#reader #markupPanel .markOptions:not([hidden]){padding-top:7px}
+#reader #markupPanel .shapeChoices{grid-template-columns:repeat(4,minmax(0,1fr)) 86px}
+#reader #markupPanel .shapeChoices select,#reader #markupPanel .shapeChoices option{color-scheme:light;background:#fff;color:#14252a;font:600 15px system-ui;padding:5px}
+.darkUI #reader #markupPanel .shapeChoices :is(select,option){color-scheme:dark;background:#25272c;color:#f8fafc}
+#reader #markupPanel{max-height:calc(100dvh - 118px);overflow:auto}
+#library #grid header.membership{display:flex;gap:5px;justify-content:flex-end;align-items:center}
+#library #grid header.membership button{width:32px;height:32px;min-height:32px;display:grid;place-items:center;padding:0;color:inherit;border-radius:10px;font:18px system-ui;background:#8095ad1a}
+#library #grid header.membership button:hover{background:#8095ad40}
+#library #folderHeader button{font-size:19px;line-height:1}
+@media(max-width:679px){
+ html.wideTabs.androidReader #reader #tools:not([hidden]){grid-template-columns:repeat(9,minmax(0,1fr))}
+ html.wideTabs.androidReader #reader #tools button#type:not([hidden]){display:flex!important}
+ html.wideTabs.androidReader #reader #tools button:not([hidden]){font-size:clamp(9px,2.6vw,12px)}
+}
+@media(min-width:680px){
+ html.androidReader #reader #tools:has(#type[hidden]):not([hidden]){grid-template-columns:repeat(10,minmax(0,1fr))}
+}
+
 html[data-ipad]{-webkit-text-size-adjust:100%;font-family:system-ui}
 [data-ipad] body{font-family:system-ui;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
 [data-ipad] #library .intro{flex-wrap:wrap;gap:12px}
