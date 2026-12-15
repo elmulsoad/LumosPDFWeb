@@ -728,11 +728,11 @@ html.androidReader #reader #scroll.fingerText .words *{-webkit-user-select:none;
 #reader #sharePdf svg{height:19px;width:19px}
 html.readingPhone #reader #bar{transition:opacity .25s ease,visibility .25s}
 html.readingPhone #reader #bar.atRest:not(:has(input:focus)){opacity:0;visibility:hidden;pointer-events:none}
-html.readingPhone #reader>header,html.readingPhone #reader #tools{z-index:8;position:relative;transition:transform .2s ease}
+html.readingPhone #reader>header,html.readingPhone #reader #tools:not([hidden]){z-index:8;position:relative;transition:transform .2s ease}
 html.readingPhone.readingDown #reader>header,html.readingPhone.readingDown #reader #tools{transform:translateY(calc(-1 * var(--readerHead)));pointer-events:none}
 html.readingPhone #reader #desk{margin-top:calc(-1 * var(--readerHead,0px))}
 html.readingPhone #reader #scroll{padding-top:calc(var(--readerHead,0px) + 5px)}
-html.readingPhone:not(.readingDown) #reader #verticalScroll{top:calc(var(--readerHead,0px) + 4px)}
+html.readingPhone:not(.readingDown) #reader #desk #verticalScroll{top:calc(var(--readerHead,0px) + 4px)}
 @media(max-width:370px){html.readingPhone #reader>header button:not([hidden]){width:32px}}
 
 /* Compact secondary actions */
@@ -847,6 +847,52 @@ html body :is(.swatches,.penColors) button:not(.moreColors),html #body .markColo
 #reader #tools #phoneMore svg{stroke-width:1.85}
 #reader #tools #marker{overflow:hidden;text-overflow:ellipsis}
 @media(max-width:480px){html.androidReader #reader #tools button:not([hidden]){font-size:clamp(10px,2.85vw,12px)}}
+
+/* Compact reader and library controls */
+html body dialog>header,html body dialog>header :is(h1,h2,#heading,#accountHeading){background:none!important;box-shadow:none!important}
+html body dialog>header{top:0!important;margin-bottom:8px}
+html body #reader #bar{background:rgba(249,251,252,.64);box-shadow:0 3px 15px #1724321a;backdrop-filter:blur(15px)}
+html.darkUI body #reader #bar{background:rgba(34,35,37,.65)}
+html body #reader #bar:is(:hover,:focus-within){background:var(--pane)}
+#reader #bar #page{background:#8996a324}
+#reader #desk .navigationDock{flex-flow:row nowrap;align-items:stretch;gap:0;padding:0;min-height:0;max-height:100%;overflow:hidden}
+.navigationDock nav{display:flex;flex-direction:column;flex:none;overflow-y:auto}
+.navigationDock>section .thumbs{display:grid;grid-template-columns:1fr}
+.navigationDock>section .thumbs button{width:100%}
+.navigationDock .preview canvas{max-width:100%;height:auto}
+.navigationDock .actions{display:flex;flex-wrap:wrap}
+html.desktopUI #reader #findBox{left:54px;right:auto}
+#library #librarySearchAction{display:inline-flex;width:auto;align-items:center;gap:6px;font:500 13px system-ui;padding:4px 9px;min-height:29px;margin:6px 0 0;background:#14836b12;color:#106754;border-radius:9px}
+.darkUI #library #librarySearchAction{color:#89ddc6;background:#54cfa515}
+#library #librarySearchAction:hover{background:#1aab8526}
+#librarySearchAction svg,.settingsPage svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#body #searchScope{min-width:0;flex:1;max-width:100%;font:14px system-ui;border-radius:10px;padding:9px;border:1px solid #8795a547}
+#body .batchChoice{display:flex;align-items:center;gap:9px;font-size:14px;text-align:start}
+.batchChoice input{width:19px;height:19px;accent-color:#12836b}
+#body .actions:has(#searchScope) button{flex:none}
+html body dialog:has(.settingsPage){width:min(490px,96vw);max-height:93dvh;height:fit-content;margin:auto;border-radius:20px;padding:16px 20px}
+#body .settingsPage{display:grid;gap:12px;margin:0;text-align:left}
+#body .settingsPage>div{display:flex;gap:6px;flex-wrap:wrap;align-items:center;border:1px solid #8491a12f;background:#8796a30c;border-radius:14px;padding:12px}
+#body .settingsPage h3{margin:0 3px 4px;width:100%;color:#106754;font:650 14px system-ui}
+.darkUI #body .settingsPage h3,.darkUI #body .settingsPage svg{color:#85ddc7}
+html body dialog #body .settingsPage :is(button,label){display:inline-flex;justify-content:flex-start;align-items:center;width:fit-content;max-width:100%;gap:8px;min-height:36px;border-radius:10px;font:500 13px system-ui;margin:0;padding:8px 10px;cursor:pointer}
+html body dialog #body .settingsPage button{border:1px solid #8493a33d;box-shadow:none}
+#body .settingsPage svg{color:#117863}
+#body .settingsPage label input{margin:0 0 0 4px}
+html.wideTabs #reader>header #organize{display:flex!important}
+@media(max-width:679px){
+ html.androidReader #reader #tools:not([hidden]){grid-template-columns:repeat(8,minmax(0,1fr))}
+ html.androidReader #reader #tools #redo:not([hidden]){display:flex!important}
+ html.androidReader #reader #tools button:not([hidden]){font-size:clamp(10px,2.65vw,12px)}
+ html.androidReader #reader>header button:not([hidden]){width:clamp(30px,9vw,39px)}
+ html.wideTabs #reader>header #organize{display:none!important}
+ html.wideTabs #reader>header #phoneTitle{display:flex!important}
+ html.wideTabs #reader:not(.fullState) #documents:not([hidden]){display:none!important}
+}
+@media(max-width:370px){
+ html.androidReader #reader>header button:not([hidden]){width:30px}
+ html.androidReader #reader #tools button:not([hidden]){letter-spacing:-.35px}
+}
 
 html[data-ipad]{-webkit-text-size-adjust:100%;font-family:system-ui}
 [data-ipad] body{font-family:system-ui;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}

@@ -89,7 +89,7 @@ function draw(){
  cover.append(el('small','PDF'),el('b',b.title),el('small','PAGE '+b.page))
  if(active)queueCover(cover,b)
  if(b.modified)cover.title='Last modified '+new Date(b.modified).toLocaleString()
- const bottom=el('header','');bottom.append(el('span',b.marks.size+(b.marks.size===1?' mark':' marks')),button('Add to collection',()=>organize(b)))
+ const bottom=el('header','');bottom.append(button('Add to collection',()=>organize(b)))
  card.append(cover,bottom);grid.append(card);decorateBook(b,cover,card)}
 }
 $('#search').oninput=()=>{favoritesOnly=false;active='';draw()}
@@ -167,18 +167,20 @@ async function browserSave(book,data,asCopy){
 const options=data=>({data,cMapUrl:'./vendor/cmaps/',cMapPacked:true,standardFontDataUrl:'./vendor/standard_fonts/',wasmUrl:'./vendor/wasm/',iccUrl:'./vendor/iccs/',isEvalSupported:false})
 $('#files').onchange=async e=>{
  const files=[...e.target.files],list=active;e.target.value='';$('#add').disabled=true
- const failures=[]
+ const failures=[],batch=compressionBatch(files)
  for(const [i,file] of files.entries())try{
  if(files.length>1)$('#add').textContent=(i+1)+'/'+files.length
  if(file.size>512*1024*1024)throw Error('512 MB limit')
- const check=pdf.getDocument(options(await file.arrayBuffer()));try{await check.promise}finally{await check.destroy()}
- const id=await api('pdf?title='+encodeURIComponent(file.name.replace(/\.pdf$/i,'')),file)
- if(ipadUI&&file.webkitRelativePath)try{localStorage.setItem("relative."+id,file.webkitRelativePath)}catch{}
- if(pickedFiles.has(file))await rememberSource(id,{handle:pickedFiles.get(file),hash:id,path:file.lumosPath})
+ const compressed=await compressImport(file,batch,()=>file.arrayBuffer())
+ if(!compressed){const check=pdf.getDocument(options(await file.arrayBuffer()));try{await check.promise}finally{await check.destroy()}}
+ const id=await api('pdf?title='+encodeURIComponent(file.name.replace(/\.pdf$/i,'')+(compressed?' - compressed':'')),compressed||file)
+ if(!compressed&&ipadUI&&file.webkitRelativePath)try{localStorage.setItem("relative."+id,file.webkitRelativePath)}catch{}
+ if(!compressed&&pickedFiles.has(file))await rememberSource(id,{handle:pickedFiles.get(file),hash:id,path:file.lumosPath})
  if(list)await save({type:'member',id,list,on:true})
  await sync()
  }catch(err){failures.push(file.name+' — '+err.message)}
  $('#add').textContent='＋ Add PDFs';$('#add').disabled=false;$('#search').value='';draw()
+ reportCompression(batch)
  if(failures.length)modal('Import failed').append(el('p',failures.join(' • ')))
 }
 
@@ -209,7 +211,7 @@ function rect([x,y,w,h],m={style,color},over=layer){
 function overlay(){
  if(!current)return
  for(const slot of visibleSlots)drawSlot(slot)
- $('#marks').textContent='Annotations ('+current.marks.size+')'
+ $('#marks').textContent='Annotations'
 }
 let layer=$('#overlay')
 let drag
@@ -251,8 +253,9 @@ function textSpans(content,v,words){
  words.append(span)}
 
 }
-$('#browse').onclick=()=>{
- const box=modal('Pages')
+$('#browse').onclick=()=>browsePages()
+function browsePages(host){
+ const box=host||modal('Pages')
  async function show(first){
  box.replaceChildren()
  const thumbs=el('div','');thumbs.className='thumbs '+(localStorage.theme||'day')
@@ -260,10 +263,10 @@ $('#browse').onclick=()=>{
  prev.disabled=first<=1;next.disabled=first+8>doc.numPages
  box.append(actions(prev,next),thumbs)
  for(let n=first;n<=Math.min(first+7,doc.numPages);n++){
- if(!thumbs.isConnected||!dialog.open)return
+ if(!thumbs.isConnected||(!host&&!dialog.open))return
  const p=await doc.getPage(n),canvas=el('canvas',''),v=p.getViewport({scale:(androidUI?Math.min(540,Math.ceil(160*devicePixelRatio)):224)/p.getViewport({scale:1}).width})
  canvas.width=v.width;canvas.height=v.height
- const btn=button('Page '+n,()=>jump(n));const preview=el('span','');preview.className='preview';preview.append(canvas);btn.prepend(preview);thumbs.append(btn)
+ const btn=button('Page '+n,()=>host?jumpToPage(n):jump(n));const preview=el('span','');preview.className='preview';preview.append(canvas);btn.prepend(preview);thumbs.append(btn)
  if(n===page)btn.className='on'
  await p.render({canvasContext:canvas.getContext('2d'),viewport:v}).promise
  }}
@@ -1053,7 +1056,7 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();e.stopPropagation()
  if(!e.repeat)e.shiftKey?exportMarked(true):exportMarked()
 },true)
-async function exportMarked(asCopy=false,sharing=false,printing=false){
+async function exportMarked(asCopy=false,sharing=false,printing=false,forCompression=false){
  if(exporting||!current||!finishTyping())return
  finishComment()
  exporting=true
@@ -1063,13 +1066,14 @@ async function exportMarked(asCopy=false,sharing=false,printing=false){
  await pendingEdit;await sync();const tab=opened.get(book.id)
  if(!tab)throw Error('Reopen the PDF and try again.')
  const localOnly='Saved in Lumos. No writable original linked. Use Save As to export.'
- if(!printing&&!asCopy&&!sharing&&ipadUI){
+ if(!forCompression&&!printing&&!asCopy&&!sharing&&ipadUI){
   const source=await linkedSource(book.id)
   if(!source)return toast(localOnly)
   if(await source.handle.queryPermission({mode:'readwrite'})!=='granted'&&await source.handle.requestPermission({mode:'readwrite'})!=='granted')return toast(localOnly)
  }
  if(ipadUI)await applyNative(tab,false)
  const source=tab.doc
+ if(forCompression&&!book.pdfErased.size&&[...book.marks.values()].every(m=>book.pdfOriginal.get(m.mark)===m))return source.getData()
  const lib=PDFLib,pdfOut=await lib.PDFDocument.load(await source.getData()),ctx=pdfOut.context
  await writePdfMarks(pdfOut,source,book)
  const byPage=new Map()
@@ -1116,12 +1120,13 @@ async function exportMarked(asCopy=false,sharing=false,printing=false){
  }
  }
  const data=await pdfOut.save()
+ if(forCompression)return data
  if(printing)return await printBytes(data)
  if(sharing)return await shareDocument(book,data)
  const ok=ipadUI&&!asCopy?await browserSave(book,data,false):installed?await nativeCall('save',{bytes:data,title:book.title,id:book.id,asCopy}):await browserSave(book,data,asCopy)
  if(ok==='library')return toast(localOnly)
  if(ok)toast(asCopy?'Copy saved':'Changes saved to the original PDF')
- }catch(e){if(e.name!=='AbortError')toast((printing?'Could not print the PDF. ':sharing?'Could not share the PDF. ':'Could not save the PDF. ')+e.message)}
+ }catch(e){if(forCompression)throw e;if(e.name!=='AbortError')toast((printing?'Could not print the PDF. ':sharing?'Could not share the PDF. ':'Could not save the PDF. ')+e.message)}
  finally{exporting=false}
 }
 
@@ -1496,7 +1501,7 @@ function drawTabs(){
  fileTabs.replaceChildren()
  strip.hidden=!opened.size;addTab.hidden=!current
  if(current)(androidUI?$('#phoneTitle'):$('#name')).after(strip)
- else $('#library article header').after(strip)
+ else $('#librarySearchAction').after(strip)
  for(const t of opened.values()){
  const row=el('div',''),b=button(t.book.title,()=>openBook(t.book)),x=button('×',()=>closeBook(t))
  row.className='docTab';row.classList.toggle('chosen',current===t.book)
@@ -1540,7 +1545,7 @@ async function openBook(b){
  resetReading();rememberBook(b);current=b;doc=t.doc;task=t.task;page=t.page;scale=t.scale;fitPage=t.fitPage
  $('#name').textContent=b.title;$('#pages').textContent='/ '+doc.numPages;$('#page').max=doc.numPages
  $('#library').hidden=true;$('#reader').hidden=false
- drawTabs();updateFind(t.find);$('#marks').textContent='Annotations ('+b.marks.size+')'
+ drawTabs();updateFind(t.find);$('#marks').textContent='Annotations'
  await render(t.anchor)
  if(androidUI&&current===b&&!matchMedia("(prefers-reduced-motion: reduce)").matches)scroller.animate([{opacity:.25,transform:"translateY(7px)"},{opacity:1,transform:"translateY(0)"}],{duration:185,easing:"ease-out"})
  }finally{loading=false}
@@ -2570,7 +2575,7 @@ function phoneView(){
  phoneAction(continuous?'Single page':'Continuous scroll','pages',()=>{close();switchMode()}),
  phoneAction('Thumbnails','browse',()=>{close();$('#browse').click()}),
  phoneAction('Bookmarks','bookmarks',()=>{close();$('#bookmarks').click()}),
- phoneAction(document.documentElement.classList.contains('darkUI')?'Light interface':'Dark interface',document.documentElement.classList.contains('darkUI')?'sun':'moon',()=>{close();uiSwitches[0].click()}))
+ phoneAction(document.documentElement.classList.contains('darkUI')?'Light mode':'Dark mode',document.documentElement.classList.contains('darkUI')?'sun':'moon',()=>{close();uiSwitches[0].click()}))
 
 }
 function phoneFiles(){
@@ -2583,26 +2588,16 @@ function phoneFiles(){
  remove.ariaLabel='Close '+t.book.title
  row.append(choose,remove);sheet.append(row)
  }
+ sheet.append(phoneAction('Collections','folder',()=>{close();collectionToggle.click();collectionMenu.style.top=topBar.getBoundingClientRect().bottom+4+'px'}))
  sheet.append(phoneAction('Open another PDF','plusDoc',()=>{close();library()}))
 }
 function phoneMore(){
  const sheet=phoneSheet('Tools')
  const grid=el('div','');grid.className='phoneGrid';sheet.append(grid)
- grid.append(phoneAction('Contents','contents',outlinePanel),phoneAction('Insert image','picture',insertPicture),phoneAction('PDF details','info',()=>bookPanel(current)))
- grid.append(phoneAction('Print preview','print',printPdf))
- for(const [label,key,id] of [
- ['Open PDF','plusDoc','open'],['Redo','redo','redo'],['Save As…','copy','saveAs'],['Comment','comment','comment'],
- ['Add text','type','type'],['Edit text','edit','change'],['Annotations','marks','marks'],['Organize pages','pages','arrange'],
- ['Collections','folder','organize'],['Share PDF','share','share']]){
- grid.append(phoneAction(label,key,()=>{
- close()
- if(id==='open')library()
- else if(id==='organize'){
- collectionToggle.click();collectionMenu.style.top=topBar.getBoundingClientRect().bottom+4+'px'
- }else if(id==='share')exportMarked(false,true)
-
- else commands.get(id).click()
- }))
+ grid.append(phoneAction('Insert image','picture',insertPicture),phoneAction('PDF details','info',()=>bookPanel(current)),
+  phoneAction('Print preview','print',printPdf),phoneAction('Compress PDF','compress',compressionPanel))
+ for(const [label,key,id] of [['Comment','comment','comment'],['Edit text','edit','change'],['Annotations','marks','marks'],['Organize pages','pages','arrange']]){
+  grid.append(phoneAction(label,key,()=>{close();commands.get(id).click()}))
  }
 }
 function phoneMarkup(id,change=false){
@@ -2623,6 +2618,7 @@ function phoneMarkup(id,change=false){
  row.append(b)
  }
  markupPanel.prepend(row);shapeDropdown()
+ if(innerWidth<680)markupPanel.append(phoneAction('Add text','type',()=>{closeMarkup();commands.get('type').click()}))
  const x=anchor.getBoundingClientRect().left
  markupPanel.style.left=Math.max(6,Math.min(x-30,innerWidth-markupPanel.offsetWidth-6))+'px'
 }
@@ -2685,7 +2681,10 @@ function setupPhone(){
  for(const [b,label,key] of [[saveButton,'Save PDF','save'],[search,'Find','find']]){
  b.hidden=false;b.ariaLabel=b.title=label;b.replaceChildren(icon(key))
  }
- topBar.append(back,title,search,saveButton,fold)
+ const saveAs=commands.get('saveAs')
+ paths.saveAs='M4 20V3h13l4 4v4M8 3v6h8V3M8 20v-7h5M14 18l5-5 2 2-5 5-3 1z'
+ saveAs.hidden=false;saveAs.title='Save As (Ctrl+Shift+S)';saveAs.ariaLabel='Save As';saveAs.replaceChildren(icon('saveAs'))
+ topBar.append(back,title,search,saveButton,saveAs,fold)
  const dock={select:'Select',marker:'Markup',pen:'Pen',eraser:'Eraser',undo:'Undo',view:'View'}
  for(const [id,b] of commands)if(b.parentNode===tools)b.hidden=!dock[id]
  tools.querySelectorAll('hr').forEach(n=>n.remove())
@@ -3019,6 +3018,11 @@ for(const [id,label] of [['comment','Comment'],['type','Text'],['redo','Redo'],[
  tools.insertBefore(b,commands.get(id==='redo'||id==='browse'?'view':'undo'))
 }
 
+ if(wideTabs){
+  const collectionToggle=$('#organize')
+  collectionToggle.replaceChildren(icon('folder'));collectionToggle.ariaLabel='Collections'
+  topBar.insertBefore(collectionToggle,fold)
+ }
  if(desktopUI)topBar.insertBefore(fullButton,fold)
  if(wideTabs)topBar.insertBefore(uiSwitches[0],fold)
 }
@@ -3186,7 +3190,7 @@ function aboutLumos(){
  const box=modal('About Lumos')
  const panel=el('section','');panel.className='aboutLumos'
  const badge=el('img','');badge.src=ipadUI?'./icon192.png':'/icon192.png';badge.alt=''
- panel.append(badge,el('h3','Lumos PDF Reader'),el('small','Version 1.9.0'),el('p','Read, annotate, and organize your PDFs on Windows, Android, and the web. Work offline, write with a pen, and keep your library in sync with optional Google Drive integration.'),el('strong','Created by Elmul'))
+ panel.append(badge,el('h3','Lumos PDF Reader'),el('small','Version 1.10.0'),el('p','Read, annotate, and organize your PDFs on Windows, Android, and the web. Work offline, write with a pen, and keep your library in sync with optional Google Drive integration.'),el('strong','Created by Elmul'))
  panel.append(button('Third-party licenses',()=>{
   const list=modal('Third-party licenses')
   for(const [name,text] of Object.entries(readerLicenses)){
@@ -3771,9 +3775,12 @@ function libraryExtras(nav){
  const favorite=button('☆ Favorites',()=>{favoritesOnly=true;active='';$('#search').value='';draw()})
  favorite.classList.toggle('on',favoritesOnly)
  favorite.append(el('small',String([...books.values()].filter(b=>b.favorite).length)))
- nav.append(favorite,button('Search inside PDFs',librarySearch))
+ nav.append(favorite)
 
 }
+const librarySearchAction=button('Search inside PDFs',librarySearch)
+librarySearchAction.id='librarySearchAction';librarySearchAction.prepend(icon('find'))
+$('#library article header').after(librarySearchAction)
 $('#search').placeholder='Search titles and tags · Enter for text'
 $('#search').addEventListener('keydown',e=>{if(e.key==='Enter')librarySearch()})
 function saveMetadata(b,changes){
@@ -3814,15 +3821,20 @@ function tagsPanel(b){
 function librarySearch(){
  const box=modal('Search across library'),input=el('input',''),results=el('section',''),status=el('p','')
  input.placeholder='Words in any PDF';input.value=$('#search').value.trim()
+ const scope=el('select','');scope.ariaLabel='Search in';scope.id='searchScope'
+ scope.add(new Option('All PDFs',''))
+ for(const [id] of lists)scope.add(new Option(collectionPath(id),id,false,id===active))
  let token=0
+ scope.onchange=()=>scan()
  async function scan(){
   const term=input.value.trim().toLowerCase(),id=++token
-  results.replaceChildren()
+  results.replaceChildren();status.textContent=''
   if(!term)return
   let total=0,checked=0,skipped=0
-  for(const b of books.values()){
+  const targets=[...books.values()].filter(b=>!scope.value||[...b.lists].some(id=>includesList(id,scope.value)))
+  for(const b of targets){
    if(!dialog.open||!input.isConnected||token!==id)return
-   status.textContent='Searching '+(++checked)+' of '+books.size+' · '+b.title
+   status.textContent='Searching '+(++checked)+' of '+targets.length+' · '+b.title
    let job
    const hits=[]
    try{
@@ -3848,7 +3860,7 @@ function librarySearch(){
   status.textContent=total+' matching PDFs'+(skipped?' · '+skipped+' unavailable':'')
  }
  input.onkeydown=e=>{if(e.key==='Enter')scan()}
- box.append(input,button('Search',scan),status,results);input.focus();if(input.value)scan()
+ box.append(input,actions(scope,button('Search',scan)),status,results);input.focus();if(input.value)scan()
 }
 async function historyPanel(b){
  const box=modal('Version history'),list=el('section','')
@@ -3894,25 +3906,33 @@ async function historyPanel(b){
  more()
 }
 function settingsPanel(){
- const box=modal('Settings'),panel=el('section','');panel.className='settingsPage'
- box.append(panel)
- const toggle=(text,checked,fn)=>{
+ const box=modal('Settings'),panel=el('section','')
+ panel.className='settingsPage';box.append(panel)
+ let group
+ function section(title){
+  group=el('div','');group.append(el('h3',title));panel.append(group)
+ }
+ function action(text,key,fn){const b=button(text,fn);b.prepend(icon(key));group.append(b)}
+ function toggle(text,key,checked,fn){
   const row=el('label',text),input=el('input','');input.type='checkbox';input.checked=checked
-  input.onchange=()=>fn(input.checked);row.append(input);panel.append(row)
+  input.onchange=()=>fn(input.checked);row.prepend(icon(key));row.append(input);group.append(row)
  }
- panel.append(el('h3','Reading'))
- toggle('Dark interface',document.documentElement.classList.contains('darkUI'),()=>uiSwitches[0].click())
- toggle('Stylus pressure',localStorage.pencilPressure!=='off',on=>{localStorage.pencilPressure=on?'on':'off';penUI()})
- panel.append(el('h3','Library'),button('Search inside PDFs',librarySearch))
+ section('Reading')
+ toggle('Dark mode','moon',document.documentElement.classList.contains('darkUI'),()=>uiSwitches[0].click())
+ toggle('Stylus pressure','pen',localStorage.pencilPressure!=='off',on=>{localStorage.pencilPressure=on?'on':'off';penUI()})
+ section('Library')
+ action('Search inside PDFs','find',librarySearch)
  if(installed){
-  panel.append(button('Cloud & sync',()=>{close();$('#cloudSettings').click()}),button('Choose what syncs',()=>selectivePanel()),button('Sync conflicts',conflictPanel))
-  panel.append(el('h3','Updates'))
-  toggle('Check automatically',localStorage.checkLumos==='on',on=>{localStorage.checkLumos=on?'on':'off';if(on){close();checkRelease(false)}})
-  panel.append(button('Check for updates',()=>checkRelease(true)))
+  action('Cloud & sync','cloud',()=>{close();$('#cloudSettings').click()})
+  action('Choose what syncs','folder',()=>selectivePanel())
+  action('Sync conflicts','conflict',conflictPanel)
+  section('Updates')
+  toggle('Check automatically','refresh',localStorage.checkLumos==='on',on=>{localStorage.checkLumos=on?'on':'off';if(on){close();checkRelease(false)}})
+  action('Check for updates','download',()=>checkRelease(true))
  }
- panel.append(button('About Lumos',aboutLumos))
+ section('Information')
+ action('About Lumos','info',aboutLumos)
 }
-
 
 function selectivePanel(focus){
  if(typeof cloudPrefs==='undefined')return toast('Open the installed or web app to sync.')
@@ -3975,7 +3995,7 @@ async function conflictPanel(){
   row.append(actions(button('Keep device',()=>resolve('local')),button('Use cloud',()=>resolve('remote'))));root.append(row)
  }
 }
-const lumosVersion='1.9.0'
+const lumosVersion='1.10.0'
 function dueUpdate(version,now=Date.now()){
  const prior=JSON.parse(localStorage.updateNotice||'null')
  if(prior?.version===version&&(prior.count>=2||now-prior.time<7*86400000))return false
@@ -4016,15 +4036,28 @@ async function openPendingPdfs(){
   if(ids?.length&&typeof accountDialog!=='undefined'&&accountDialog.open)accountDialog.close()
   if(!ids?.length)return
   await sync()
-  for(const id of ids){
+  const batch=compressionBatch(ids)
+  for(const entry of ids){
+   let id=entry?.id
    if(!books.has(id)){toast('Could not open this PDF. Check file permissions.');continue}
+   const b=books.get(id)
+   const data=await compressImport({...entry,name:entry.name||b.title+'.pdf'},batch,()=>api('pdf?id='+id))
+   if(data){
+    id=await api('pdf?title='+encodeURIComponent(b.title+' - compressed'),data)
+    await sync()
+   }
    await openBook(books.get(id))
   }
+  reportCompression(batch)
  }finally{openingFiles=false}
 }
 
 
 Object.assign(paths,{
+ compress:'M3 9h6V3M9 9 3 3M21 15h-6v6m0-6 6 6M15 3v6h6m-6 0 6-6M9 21v-6H3m6 0-6 6',
+ cloud:'M6 19a5 5 0 1 1 0-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1-1 9z',
+ refresh:'M3 11a9 9 0 0 1 15-5l3 3m0-6v6h-6M21 13a9 9 0 0 1-15 5l-3-3m0 6v-6h6',
+ conflict:'M12 3 2 21h20ZM12 9v5m0 3v.5',
  gear:'M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.4-1.7 2.2.2 2.3L22 14l-2 4-2.7-.5-1.8 1.4L15 22H9l-.5-3.1-1.8-1.4L4 18l-2-4 1.7-1.9.2-2.3L2.2 7.6 5 4.2l2.4 1.3 2-.9Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
  contents:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',
  picture:'M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M17 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
@@ -4065,7 +4098,8 @@ if(desktopUI){
  dock.className='navigationDock';dock.append(dockNav,dockBody);desk.prepend(dock);dockBody.hidden=true
  for(const [key,title] of [['contents','Table of contents'],['bookmarks','Bookmarks'],['marks','Annotations'],['browse','Thumbnails'],['find','Find']]){
   const item=toolButton('dock-'+key,title,()=>{
-   if(key==='browse'||key==='find')return commands.get(key).click()
+   if(key==='find'){closeDock();if(activeSlot)render(anchorAt());return findBox.hidden?commands.get('find').click():closeFind()}
+   if(!findBox.hidden)closeFind()
    if(!current)return
    const anchor=activeSlot&&anchorAt(),was=item.getAttribute('aria-pressed')==='true'
    closeDock()
@@ -4074,6 +4108,7 @@ if(desktopUI){
     const head=el('header',title),list=el('div','')
     const x=button('×',()=>item.click());x.ariaLabel='Close panel';head.append(x);dockBody.append(head,list)
     if(key==='contents')outlinePanel(list)
+    else if(key==='browse')browsePages(list)
     else{
      const bookmarks=key==='bookmarks'
      if(!bookmarks)indexDocumentMarks(current,doc).then(()=>{if(list.isConnected)refreshDock?.()}).catch(()=>{})
@@ -4443,6 +4478,121 @@ function editPdfMarkup(m){
  }))
 }
 
+const compressionThreshold=25*1024*1024
+function fileSize(bytes){
+ return bytes>=1048576?(bytes/1048576).toFixed(2)+' MB':Math.ceil(bytes/1024)+' KB'
+}
+function compressionMode(){
+ const mode=el('select','');mode.ariaLabel='Compression'
+ mode.add(new Option('Lossless · keep image quality','lossless'))
+ mode.add(new Option('Smaller file · reduce photo quality','photos'))
+ return mode
+}
+async function compressPDF(input,mode){
+ const bytes=input instanceof Uint8Array?input:new Uint8Array(input)
+ const url=new URL('./vendor/wasm/compress.js',import.meta.url)
+ let worker,result,timeout
+ try{
+  worker=new Worker(url,{type:'module'})
+  result=await new Promise((resolve,reject)=>{
+   timeout=setTimeout(()=>reject(Error('Worker did not initialize')),12000)
+   worker.onmessage=e=>{
+    clearTimeout(timeout)
+    if(e.data.ready)worker.postMessage({bytes,photos:mode==='photos'})
+    else resolve(e.data)
+   }
+   worker.onerror=e=>{e.preventDefault();reject(Error('Could not start worker'))}
+   worker.onmessageerror=()=>reject(Error('Worker unavailable'))
+  })
+ }catch{
+  const {compressData}=await import(url.href)
+  result={bytes:compressData(bytes,mode==='photos')}
+ }finally{clearTimeout(timeout);worker?.terminate()}
+ if(result.error)throw Error(result.error)
+ if(!result.bytes)return null
+ const check=pdf.getDocument(options(result.bytes.slice()))
+ try{await check.promise}finally{await check.destroy()}
+ return result.bytes
+}
+function askCompression(file,batch){
+ if(file.size<=compressionThreshold)return Promise.resolve(null)
+ batch.remaining--
+ if(batch.choice!==undefined)return Promise.resolve(batch.choice)
+ const box=modal('Compress PDF?'),mode=compressionMode(),all=el('input','')
+ all.type='checkbox';all.id='compressAll'
+ const details=el('p',file.name+' · '+fileSize(file.size))
+ box.append(details,el('p','Would you like to compress this PDF for Lumos? The original file will stay unchanged.'),mode)
+ if(batch.remaining>0){
+  const label=el('label','Do this for all large PDFs in this batch');label.className='batchChoice'
+  label.prepend(all);box.append(label)
+ }
+ return new Promise(resolve=>{
+  let choice=null
+  const keep=button('Keep original',()=>{choice=null;if(all.checked)batch.choice=null;close()})
+  const apply=button('Compress',()=>{choice=mode.value;if(all.checked)batch.choice=choice;close()})
+  apply.className='primary'
+  box.append(actions(keep,apply))
+  dialog.addEventListener('close',()=>resolve(choice),{once:true})
+ })
+}
+function compressionBatch(files){
+ return {remaining:files.filter(f=>f?.size>compressionThreshold).length,compressed:0,unchanged:0}
+}
+async function compressImport(file,batch,read){
+ const mode=await askCompression(file,batch)
+ if(!mode)return null
+ toast('Compressing '+file.name+'…')
+ try{
+  const data=await compressPDF(await read(),mode)
+  if(data){batch.compressed++;return data}
+  batch.unchanged++
+ }catch(e){batch.unchanged++;batch.failure=e.message}
+ return null
+}
+function reportCompression(batch){
+ if(!batch.compressed&&!batch.unchanged)return
+ const summary=[]
+ if(batch.compressed)summary.push(batch.compressed+' compressed')
+ if(batch.unchanged)summary.push(batch.unchanged+' kept at original size')
+ toast(summary.join(' · ')+(batch.failure?' · '+batch.failure:''))
+}
+function compressionPanel(){
+ const book=current,box=modal('Compress PDF'),mode=compressionMode()
+ const note=el('p','Create a smaller copy with your current annotations. The original PDF stays unchanged.')
+ const result=el('p',''),controls=actions(),start=button('Compress',async()=>{
+  if(book!==current||exporting)return
+  mode.disabled=start.disabled=true
+  result.textContent='Compressing…';controls.replaceChildren()
+  try{
+   const input=await exportMarked(false,false,false,true)
+   if(!input)throw Error('Unable to prepare this PDF.')
+   const output=await compressPDF(input,mode.value)
+   if(!result.isConnected||!dialog.open)return
+   if(!output){result.textContent='This setting did not reduce the file size. No copy was created.';return}
+   result.textContent=fileSize(input.byteLength)+' → '+fileSize(output.length)+' · '+Math.round(100*(1-output.length/input.byteLength))+'% smaller'
+   const title=book.title+' - compressed'
+   const add=button('Add to library',async()=>{
+    add.disabled=true
+    try{
+     const id=await api('pdf?title='+encodeURIComponent(title),output)
+     for(const list of book.lists)await save({type:'member',id,list,on:true})
+     await sync();close();toast('Compressed PDF added to your library.')
+    }catch(e){result.textContent=e.message;add.disabled=false}
+   })
+   const copy=button('Save As…',async()=>{
+    try{
+     if(ipadUI&&!window.showSaveFilePicker)return window.lumos.exportFile({bytes:output,title,asCopy:true})
+     const ok=installed&&!ipadUI?await nativeCall('save',{bytes:output,title,id:book.id,asCopy:true}):await browserSave({...book,title},output,true)
+     if(ok||!installed&&!window.showSaveFilePicker){close();toast('Compressed copy saved.')}
+    }catch(e){if(e.name!=='AbortError')result.textContent=e.message}
+   })
+   controls.append(add,copy)
+  }catch(e){result.textContent=e.message}
+  finally{mode.disabled=start.disabled=false}
+ })
+ start.className='primary';mode.onchange=()=>{controls.replaceChildren();result.textContent=''}
+ box.append(note,mode,start,result,controls)
+}
 
 const mobile=window.LumosAndroid
 const nativeApp=!!(mobile||window.lumos)
@@ -4962,7 +5112,7 @@ async function prepareOffline(){
    if(worker.state==='redundant'&&!registration.active)offlineLabel.textContent='Offline setup failed · reload online'
   })
   await navigator.serviceWorker.ready
-  offlineLabel.textContent='Ready offline · 1.9.0'
+  offlineLabel.textContent='Ready offline · 1.10.0'
   navigator.storage?.persist?.().catch(()=>{})
  }catch{offlineLabel.textContent='Offline setup unavailable · use HTTPS'}
 }
