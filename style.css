@@ -501,7 +501,7 @@ html.androidReader.darkUI{--phoneInk:#92e4d2;--phoneSoft:#24413f}
 .androidReader #reader #phoneTitle #name{display:block;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 15px/1.3 Roboto,system-ui,sans-serif}
 .androidReader #reader #phoneTitle svg{width:14px;flex:none}
 .androidReader #reader>header #savePdf{color:var(--phoneInk)}
-.androidReader #reader #tools:not([hidden]){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:2px 4px 4px;gap:1px;overflow:visible;border-radius:0 0 17px 17px;z-index:2}
+.androidReader #reader #tools:not([hidden]){display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:2px 4px 4px;gap:1px;overflow:visible;border-radius:0 0 17px 17px;z-index:2}
 .androidReader #reader #tools button:not([hidden]){display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:45px;gap:3px;margin:0;padding:2px 0;white-space:nowrap;border-radius:14px;letter-spacing:0;font:500 12px/1.2 Roboto,system-ui,sans-serif;color:inherit}
 .androidReader #reader #tools button:is(.on,.phoneActive,:active){background:var(--phoneSoft);color:var(--phoneInk)}
 .androidReader #reader #tools button svg{width:21px;height:21px;stroke-width:1.8}
@@ -589,7 +589,7 @@ html.androidReader.darkUI{--phoneInk:#92e4d2;--phoneSoft:#24413f}
 .androidReader #penPanel input{width:20px;height:20px;accent-color:#127969}
 .androidReader #reader #tools .ipadExtra{display:none!important}
 @media(min-width:680px){
-html.androidReader #reader #tools:not([hidden]){grid-template-columns:repeat(10,minmax(0,1fr));padding:3px max(8px,calc(50% - 450px)) 6px}
+html.androidReader #reader #tools:not([hidden]){grid-template-columns:repeat(11,minmax(0,1fr));padding:3px max(8px,calc(50% - 450px)) 6px}
 html.androidReader #reader #tools button.ipadExtra:not([hidden]){display:flex!important}
 html.androidReader #reader #tools button:not([hidden]){min-height:48px;font-size:13px;border-radius:14px}
 html.androidReader #reader>header{height:50px;min-height:50px;padding-inline:12px;gap:6px}
@@ -833,6 +833,20 @@ dialog:has(.printStage){width:min(94vw,780px);max-width:94vw}
 #reader .pictureTools button{border:0;background:transparent;color:white;font:500 13px system-ui;padding:6px 9px;white-space:nowrap}
 #reader .pictureTools button:hover{background:#ffffff24}
 @media(max-width:430px){.androidReader dialog #body .phoneGrid button{padding:8px;gap:6px;font-size:13px}}
+
+#reader #markupPanel #shapeToggle{display:flex;width:100%;justify-content:space-between;align-items:center;background:var(--phoneSoft);color:var(--phoneInk);font-size:13px;border-radius:9px;padding:8px 12px;margin-top:5px}
+#shapeToggle:after{content:'⌄';font-size:16px;line-height:1}
+#shapeToggle[aria-expanded=true]:after{transform:rotate(180deg)}
+.shapeChoices{display:grid;grid-template-columns:repeat(4,1fr) 74px;gap:4px;margin:8px 0 0}
+#reader #shapeOptions .shapeChoices button{padding:0;display:grid;place-items:center;min-height:36px;background:transparent;border-radius:8px;color:inherit}
+#reader #shapeOptions .shapeChoices button:is(:hover,[aria-pressed=true]){background:var(--phoneSoft);color:var(--phoneInk)}
+#reader #shapeOptions svg{width:19px;height:19px}
+.shapeChoices select{font-size:13px;padding:4px;min-width:0;border:1px solid #8996a352;border-radius:8px;background:transparent;color:inherit}
+html body :is(.swatches,.penColors) button:not(.moreColors),html #body .markColor{background-clip:padding-box!important;border:3px solid transparent!important;box-shadow:none}
+#colorDialog .bigPalette button{border:2px solid transparent;background-clip:padding-box!important;border-radius:6px}
+#reader #tools #phoneMore svg{stroke-width:1.85}
+#reader #tools #marker{overflow:hidden;text-overflow:ellipsis}
+@media(max-width:480px){html.androidReader #reader #tools button:not([hidden]){font-size:clamp(10px,2.85vw,12px)}}
 
 html[data-ipad]{-webkit-text-size-adjust:100%;font-family:system-ui}
 [data-ipad] body{font-family:system-ui;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}

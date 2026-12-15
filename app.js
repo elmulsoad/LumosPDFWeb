@@ -2552,7 +2552,7 @@ function phoneView(){
  phoneAction('Thumbnails','browse',()=>{close();$('#browse').click()}),
  phoneAction('Bookmarks','bookmarks',()=>{close();$('#bookmarks').click()}),
  phoneAction(document.documentElement.classList.contains('darkUI')?'Light interface':'Dark interface',document.documentElement.classList.contains('darkUI')?'sun':'moon',()=>{close();uiSwitches[0].click()}))
- if(!wideTabs)sheet.append(phoneAction('Settings','gear',settingsPanel))
+
 }
 function phoneFiles(){
  const sheet=phoneSheet('Open PDFs')
@@ -2586,29 +2586,31 @@ function phoneMore(){
  }))
  }
 }
-function phoneMarkup(id){
+function phoneMarkup(id,change=false){
  const anchor=commands.get('marker'),kind=kinds[id]
  if(arrowOpen===anchor){closeMarkup();return}
  const data=readSelection()
  if(data){markWith(kind,data);return}
+ if(change||!placement?.shape){
  setMarker(false)
  if(kind==='Highlight'&&highlightMode==='area')setMarker(true)
  else{textTool=kind;area.classList.add('textTool');updateTools()}
+ }
  annotationOptions(id,kind,anchor)
  const row=el('div','');row.className='phoneMarkKinds'
  for(const [key,label] of [['marker','Highlight'],['underline','Underline'],['strike','Strike']]){
- const b=phoneAction(label,key,()=>{closeMarkup();phoneMarkup(key)})
- b.setAttribute('aria-pressed',String(id===key));b.style.setProperty('--ink',markColor(kinds[key]))
+ const b=phoneAction(label,key,()=>{closeMarkup();phoneMarkup(key,true)})
+ b.setAttribute('aria-pressed',String(!placement?.shape&&id===key));b.style.setProperty('--ink',markColor(kinds[key]))
  row.append(b)
  }
- markupPanel.prepend(row);markupPanel.append(button('Shapes & lines…',shapePanel))
+ markupPanel.prepend(row);shapeDropdown()
  const x=anchor.getBoundingClientRect().left
  markupPanel.style.left=Math.max(6,Math.min(x-30,innerWidth-markupPanel.offsetWidth-6))+'px'
 }
 let tapZoom=0
 function phoneZoom(){
  let last=null,down=null
- const allowed=e=>current&&activeSlot&&!gesture&&!writing&&!eraseMode&&!marker&&!textTool&&!editor&&!typingMode&&!commentMode&&!commentEditor&&!dialog.open&&
+ const allowed=e=>!placement&&current&&activeSlot&&!gesture&&!writing&&!eraseMode&&!marker&&!textTool&&!editor&&!typingMode&&!commentMode&&!commentEditor&&!dialog.open&&
  !e.target.closest('button,input,textarea,.typedMark,.lineTarget,.strokes path')&&e.target.closest('.sheet')?.ready
  function toggle(x,y){
  if(zoomTimer)clearTimeout(zoomTimer)
@@ -2658,12 +2660,13 @@ function setupPhone(){
  const back=$('#back'),title=toolButton('phoneTitle','Open PDFs',phoneFiles)
  back.replaceChildren(icon('back'));back.ariaLabel='Library'
  title.append($('#name'),icon('down'))
- const more=toolButton('phoneMore','More tools',phoneMore);more.append(icon('more'))
+ const more=toolButton('phoneMore','More tools',phoneMore);paths.roundMore='M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7.5 12h.2m4.2 0h.2m4.2 0h.2'
+ more.append(icon('roundMore'),document.createTextNode('More'))
  const saveButton=commands.get('savePdf'),search=commands.get('find')
  for(const [b,label,key] of [[saveButton,'Save PDF','save'],[search,'Find','find']]){
  b.hidden=false;b.ariaLabel=b.title=label;b.replaceChildren(icon(key))
  }
- topBar.append(back,title,search,saveButton,fold,more)
+ topBar.append(back,title,search,saveButton,fold)
  const dock={select:'Select',marker:'Markup',pen:'Pen',eraser:'Eraser',undo:'Undo',view:'View'}
  for(const [id,b] of commands)if(b.parentNode===tools)b.hidden=!dock[id]
  tools.querySelectorAll('hr').forEach(n=>n.remove())
@@ -2671,15 +2674,23 @@ function setupPhone(){
  const b=commands.get(id);b.ariaLabel=label;b.title=label
  b.lastChild.textContent=label;tools.append(b)
  }
+ tools.append(more)
+ // Android may suppress the click immediately after a drawing gesture.
+ commands.get('select').addEventListener('pointerup',e=>{
+  if(e.pointerType==='touch'&&e.isPrimary&&placement?.shape)setMarker(false)
+ })
  commands.get('marker').onclick=()=>phoneMarkup('marker')
  commands.get('pen').onclick=()=>penOptions(commands.get('pen'))
  new MutationObserver(()=>{
  const id=textTool==='Underline'?'underline':textTool==='Strike'?'strike':'marker'
  const b=commands.get('marker')
- b.classList.toggle('phoneActive',!!textTool||marker)
- b.setAttribute('aria-pressed',String(!!textTool||marker))
- b.firstChild.replaceWith(icon(id))
- b.style.setProperty('--ink',markColor(kinds[id]))
+ const shape=placement?.shape,active=!!(textTool||marker||shape)
+ b.classList.toggle('phoneActive',active)
+ b.setAttribute('aria-pressed',String(active))
+ b.firstChild.replaceWith(icon(shape||id))
+ b.lastChild.textContent=shape==='Rectangle'&&innerWidth<380?'Rect.':shape||'Markup'
+ if(shape)commands.get('select').classList.remove('on')
+ b.style.setProperty('--ink',shape?placement.color:markColor(kinds[id]))
  }).observe(scroller,{attributes:true,attributeFilter:['class']})
  phoneZoom()
 }
@@ -2826,7 +2837,7 @@ function installFingerText(){
    return
   }
   const slot=e.target.closest('.sheet')
-  if(!slot?.ready||gesture||writing||marker||eraseMode||typingMode||commentMode||editor||picking||e.target.closest('button,textarea,.typedMark,.commentPin,.strokes path'))return
+  if(placement||e.target.closest('.pictureFrame,img.placedObject')||!slot?.ready||gesture||writing||marker||eraseMode||typingMode||commentMode||editor||picking||e.target.closest('button,textarea,.typedMark,.commentPin,.strokes path'))return
   press={x,y}
   timer=setTimeout(()=>{
    if(!press||!slot.isConnected||gesture||!slot.ready)return
@@ -3156,7 +3167,7 @@ function aboutLumos(){
  const box=modal('About Lumos')
  const panel=el('section','');panel.className='aboutLumos'
  const badge=el('img','');badge.src=ipadUI?'./icon192.png':'/icon192.png';badge.alt=''
- panel.append(badge,el('h3','Lumos PDF Reader'),el('small','Version 1.8.0'),el('p','Read, annotate, and organize your PDFs on Windows, Android, and the web. Work offline, write with a pen, and keep your library in sync with optional Google Drive integration.'),el('strong','Created by Elmul'))
+ panel.append(badge,el('h3','Lumos PDF Reader'),el('small','Version 1.8.1'),el('p','Read, annotate, and organize your PDFs on Windows, Android, and the web. Work offline, write with a pen, and keep your library in sync with optional Google Drive integration.'),el('strong','Created by Elmul'))
  panel.append(button('Third-party licenses',()=>{
   const list=modal('Third-party licenses')
   for(const [name,text] of Object.entries(readerLicenses)){
@@ -3560,18 +3571,47 @@ function startPlacement(props){
  if(annotationsOff)toggleAnnotations()
  if(props.shape)localStorage.shapeColor=props.color
  placement=props;scroller.classList.add('placing')
- toast('Drag on a page to place '+(props.shape||'the image')+'.')
+ toast(props.shape?(window.LumosAndroid||navigator.maxTouchPoints?'Drag to draw. Tap Select to finish.':'Drag to draw. Press Esc to finish.'):'Drag on a page to place the image.')
 }
-function shapePanel(){
- closeMarkup();setMarker(false)
- const box=modal('Shapes & lines')
- let color=localStorage.shapeColor||'#2257db'
+Object.assign(paths,{
+ Line:'M4 20 20 4',Arrow:'M4 20 20 4M9 4h11v11',
+ Rectangle:'M3 5h18v14H3z',Ellipse:'M22 12a10 7 0 1 1-20 0 10 7 0 1 1 20 0'
+})
+function shapeDropdown(){
+ const box=el('div',''),choices=el('div',''),swatches=el('div','')
+ const other=[...markupPanel.children].filter(n=>!n.classList.contains('phoneMarkKinds'))
+ const toggle=button('Shapes & lines',()=>expand(box.hidden))
+ toggle.id='shapeToggle';toggle.ariaLabel='Shapes & lines';toggle.setAttribute('aria-controls','shapeOptions')
+ box.id='shapeOptions';choices.className='shapeChoices'
+ function expand(on){
+  box.hidden=!on;toggle.setAttribute('aria-expanded',String(on))
+  for(const n of other)n.hidden=on
+ }
+ let color=placement?.color||localStorage.shapeColor||'#2257db'
  const size=el('select','');size.ariaLabel='Stroke width'
- for(const n of penSizes)size.add(new Option(n+' pt',n,false,n===penSize))
- const swatches=el('div','')
- function update(c){color=c;swatches.replaceChildren(colors(c,update))}
- update(color);box.append(swatches,size)
- for(const shape of ['Line','Arrow','Rectangle','Ellipse'])box.append(button(shape,()=>startPlacement({kind:'shape',shape,color,weight:+size.value})))
+ for(const n of penSizes)size.add(new Option(n+' pt',n,false,n===(placement?.weight||Number(localStorage.shapeWidth)||penSize)))
+ function configure(){
+  localStorage.shapeColor=color;localStorage.shapeWidth=size.value
+  if(placement?.shape){
+   placement.color=color;placement.weight=+size.value
+   commands.get('marker').style.setProperty('--ink',color)
+  }
+ }
+ size.onchange=configure
+ function update(c){color=c;swatches.replaceChildren(colors(c,v=>{update(v);configure()}))}
+ update(color)
+ for(const shape of ['Line','Arrow','Rectangle','Ellipse']){
+  const b=toolButton('draw'+shape,shape,()=>{configure();startPlacement({kind:'shape',shape,color,weight:+size.value})})
+  b.append(icon(shape));b.setAttribute('aria-pressed',String(placement?.shape===shape));choices.append(b)
+ }
+ choices.append(size);box.append(choices,swatches)
+ markupPanel.append(toggle,box);expand(!!placement?.shape)
+}
+function finishPlacement(){
+ const p=placement
+ if(!p?.shape)return cancelPlacement()
+ p.preview?.remove()
+ placement={kind:'shape',shape:p.shape,color:p.color,weight:p.weight}
 }
 function insertPicture(){
  const input=el('input','');input.type='file';input.accept='image/png,image/jpeg,image/webp'
@@ -3622,7 +3662,7 @@ function drawObject(slot,m){
  slot.append(n);return n
 }
 scroller.addEventListener('pointerdown',e=>{
- if(!placement||e.button!==0||!e.isPrimary)return
+ if(!placement||placement.pointer!=null||e.button!==0||!e.isPrimary)return
  const slot=e.target.closest('.sheet')
  if(!slot?.ready)return
  e.stopImmediatePropagation();e.preventDefault();slot.setPointerCapture(e.pointerId)
@@ -3643,10 +3683,10 @@ function placePreview(e){
  p.preview?.remove();p.preview=drawObject(slot,p.mark)
 }
 scroller.addEventListener('pointermove',placePreview)
-scroller.addEventListener('pointercancel',e=>{if(placement?.pointer===e.pointerId)cancelPlacement()})
+scroller.addEventListener('pointercancel',e=>{if(placement?.pointer===e.pointerId)finishPlacement()})
 scroller.addEventListener('pointerup',e=>{
  if(placement?.pointer!==e.pointerId)return
- placePreview(e);const m=placement.mark;cancelPlacement();skipClick=true
+ placePreview(e);const m=placement.mark;finishPlacement();skipClick=true
  if(Math.max(...m.rect.slice(2))>.002)save(m)
 },true)
 function objectHits(slot,e){
@@ -3909,7 +3949,7 @@ async function conflictPanel(){
   row.append(actions(button('Keep device',()=>resolve('local')),button('Use cloud',()=>resolve('remote'))));root.append(row)
  }
 }
-const lumosVersion='1.8.0'
+const lumosVersion='1.8.1'
 function dueUpdate(version,now=Date.now()){
  const prior=JSON.parse(localStorage.updateNotice||'null')
  if(prior?.version===version&&(prior.count>=2||now-prior.time<7*86400000))return false
@@ -3966,9 +4006,9 @@ Object.assign(paths,{
  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'
 })
 for(const [i,id] of ['readerSettings','librarySettings'].entries()){
- if(!wideTabs&&!i)continue
+ if(!androidUI&&!i)continue
  const gear=toolButton(id,'Settings',settingsPanel)
- gear.className='themeSwitch';gear.append(icon('gear'));uiSwitches[i].after(gear)
+ gear.className='themeSwitch';gear.append(icon('gear'));if(i)uiSwitches[i].after(gear);else topBar.append(gear)
 }
 const bookButton=window.LumosAndroid||/Android/i.test(navigator.userAgent)?null:toolButton('bookView','Two-page book view',toggleSpread)
 function syncBookButton(){
@@ -4102,7 +4142,7 @@ scroller.addEventListener('scroll',()=>picture?.refresh(),{passive:true})
 document.addEventListener('pointerdown',e=>{
  if(picture&&!picture.frame.contains(e.target))endPicture()
 },true)
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){endPicture();cancelPlacement()}})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!colorDialog.open&&!dialog.open){endPicture();cancelPlacement()}})
 scroller.addEventListener('pointerdown',e=>{
  if(placement||e.button!==0||!e.isPrimary||marker||writing||eraseMode||commentMode||typingMode||textTool||editor||annotationsOff)return
  const slot=e.target.closest('.sheet')
@@ -4664,7 +4704,7 @@ async function prepareOffline(){
    if(worker.state==='redundant'&&!registration.active)offlineLabel.textContent='Offline setup failed · reload online'
   })
   await navigator.serviceWorker.ready
-  offlineLabel.textContent='Ready offline · 1.8.0'
+  offlineLabel.textContent='Ready offline · 1.8.1'
   navigator.storage?.persist?.().catch(()=>{})
  }catch{offlineLabel.textContent='Offline setup unavailable · use HTTPS'}
 }
