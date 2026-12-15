@@ -3148,7 +3148,7 @@ function aboutLumos(){
  const box=modal('About Lumos')
  const panel=el('section','');panel.className='aboutLumos'
  const badge=el('img','');badge.src=ipadUI?'./icon192.png':'/icon192.png';badge.alt=''
- panel.append(badge,el('h3','Lumos PDF Reader'),el('small','Version 1.7.0'),el('p','Read, annotate, and organize your PDFs on Windows, Android, and the web. Work offline, write with a pen, and keep your library in sync with optional Google Drive integration.'),el('strong','Created by Elmul'))
+ panel.append(badge,el('h3','Lumos PDF Reader'),el('small','Version 1.7.1'),el('p','Read, annotate, and organize your PDFs on Windows, Android, and the web. Work offline, write with a pen, and keep your library in sync with optional Google Drive integration.'),el('strong','Created by Elmul'))
  panel.append(button('Third-party licenses',()=>{
   const list=modal('Third-party licenses')
   for(const [name,text] of Object.entries(readerLicenses)){
@@ -3892,7 +3892,7 @@ async function conflictPanel(){
   row.append(actions(button('Keep device',()=>resolve('local')),button('Use cloud',()=>resolve('remote'))));root.append(row)
  }
 }
-const lumosVersion='1.7.0'
+const lumosVersion='1.7.1'
 function dueUpdate(version,now=Date.now()){
  const prior=JSON.parse(localStorage.updateNotice||'null')
  if(prior?.version===version&&(prior.count>=2||now-prior.time<7*86400000))return false
@@ -4084,11 +4084,12 @@ let syncing=false,cloudMessage=''
 function cloudPanel(){
  const box=modal('Cloud & sync'),p=cloudPrefs.provider
  const run=fn=>async()=>{
- if(syncing||accountBusy)return
+ if(syncing||accountBusy||checkingStorage)return
  try{await fn()}catch(e){cloudMessage=e.message}
  if(dialog.open&&$('#heading').textContent==='Cloud & sync')cloudPanel()
  }
  box.append(el('p',p?'Connected to '+providers[p]:'Your library stays on this device. Choose one account to sync all PDFs, notes, collections and reading progress.'))
+ if(p==='google')storagePanel(box)
  if(!p){
  for(const [provider,name] of Object.entries(providers)){
  box.append(button('Connect '+name,run(async()=>{
@@ -4102,7 +4103,7 @@ function cloudPanel(){
  }else{
  box.append(button('Sync now',run(async()=>{close();try{await syncCloud(p)}catch(e){toast(e.message);throw e}})),button(cloudPrefs.autoSync==='off'?'Enable automatic sync':'Pause automatic sync',run(()=>{cloudPrefs.autoSync=cloudPrefs.autoSync==='off'?'on':'off'})),button('Disconnect',run(async()=>{
  await nativeCall('auth',{provider:p,mode:'disconnect'})
- delete cloudPrefs.provider;delete cloudPrefs.synced;delete cloudPrefs.librarySpace;await useSpace('');cloudMessage='Disconnected. Local and cloud copies were kept.'
+ clearGoogleStorage();delete cloudPrefs.provider;delete cloudPrefs.synced;delete cloudPrefs.librarySpace;await useSpace('');cloudMessage='Disconnected. Local and cloud copies were kept.'
  })))
  }
  box.append(button('Choose what syncs',()=>selectivePanel()),button('Sync conflicts',()=>conflictPanel()))
@@ -4119,6 +4120,13 @@ async function cloudFolder(provider,token){
  const headers={Authorization:'Bearer '+token}
  if(type)headers['Content-Type']=type
  const r=await fetch(url,{method,headers,body})
+ if(google&&(r.status===403||r.status===507)){
+  const body=await r.json().catch(()=>null)
+  if(r.status===507||body?.error?.errors?.some(e=>e.reason==='storageQuotaExceeded')){
+   warnStorageFull()
+   throw Error('Google storage is full. Your edits are still in Lumos. Free up space, then sync again.')
+  }
+ }
  if(!r.ok)throw Error('Cloud request failed ('+r.status+'). Check access and available storage.')
  return r
  }
@@ -4277,13 +4285,15 @@ async function reconcile(folder){
  if(typeof sourceRecord==='function')await sourceRecord(syncKey,{stamps,conflicts:[...conflicts]})
 }
 async function syncCloud(provider,connect=false,onAuthorized){
- if(syncing)return
+ if(syncing||checkingStorage)return
  syncing=true
  syncProgress('Syncing…')
  try{
  const token=await nativeCall('auth',{provider,mode:connect?'connect':'refresh'})
  onAuthorized?.()
+ if(connect)clearGoogleStorage()
  cloudPrefs.provider=provider
+ if(provider==='google'&&(connect||!storedQuota()||Date.now()-storedQuota().at>300000))checkGoogleStorage(token)
  if(connect)delete cloudPrefs.lastDigest
  const folder=await cloudFolder(provider,token)
  const owner=ipadUI?'google:'+cloudPrefs.driveUser:provider+':'+folder.folderId
@@ -4291,10 +4301,118 @@ async function syncCloud(provider,connect=false,onAuthorized){
  if(cloudPrefs.librarySpace!==owner)delete cloudPrefs.lastDigest
  cloudPrefs.librarySpace=owner
  await useSpace(owner)
+ const beforeDigest=cloudPrefs.lastDigest
  await reconcile(folder)
+ if(provider==='google'&&beforeDigest!==cloudPrefs.lastDigest)checkGoogleStorage(token)
  cloudPrefs.synced='Last synced '+new Date().toLocaleString()
  cloudMessage=''
- }finally{syncing=false;syncProgress('')}
+ }finally{syncing=false;syncProgress('');renderGoogleStorage()}
+}
+
+let storageEpoch=0,checkingStorage=false,quotaRequest=0
+function googleQuota(q){
+ if(!q||q.usage==null||!/^[0-9]+$/.test(String(q.usage)))return null
+ const used=Number(q.usage),limit=q.limit==null?null:Number(q.limit)
+ if(!Number.isFinite(used)||limit!==null&&(!Number.isFinite(limit)||limit<0))return null
+ const drive=q.usageInDrive!=null&&Number.isFinite(+q.usageInDrive)?Number(q.usageInDrive):null
+ const free=limit===null?null:Math.max(0,limit-used)
+ const percent=limit===null?null:limit?Math.min(100,used/limit*100):100
+ const severity=free===0?'full':percent>=98?'critical':percent>=90?'low':'ok'
+ return {used,drive,limit,percent,free,severity,at:Date.now()}
+}
+function fmtStorage(bytes){
+ const unit=bytes>=2**40?4:bytes>=2**30?3:bytes>=2**20?2:bytes>=1024?1:0
+ return (bytes/1024**unit).toLocaleString(undefined,{maximumFractionDigits:2})+' '+['B','KB','MB','GB','TB'][unit]
+}
+function storedQuota(){
+ if(cloudPrefs.provider!=='google')return null
+ try{return JSON.parse(cloudPrefs.googleStorage||'null')}catch{return null}
+}
+function clearGoogleStorage(){
+ storageEpoch++;quotaRequest++
+ delete cloudPrefs.googleStorage;delete cloudPrefs.quotaWarning;delete cloudPrefs.uploadBlocked
+ renderGoogleStorage()
+}
+function storageAlert(q){
+ if(cloudPrefs.uploadBlocked||q?.severity==='full')return 'Google storage full'
+ if(q?.severity==='critical')return 'Google storage almost full'
+ if(q?.severity==='low')return 'Google storage running low'
+ return ''
+}
+function warnStorageFull(){
+ quotaRequest++
+ cloudPrefs.uploadBlocked='1';renderGoogleStorage()
+ toast('Google storage is full. Local edits are safe. Free space before syncing again.')
+}
+function storagePanel(box){
+ const section=el('section','');section.id='googleStorage';section.setAttribute('aria-live','polite')
+ box.append(section);renderGoogleStorage()
+}
+function renderGoogleStorage(){
+ const q=storedQuota(),connected=cloudPrefs.provider==='google',alert=connected?storageAlert(q):''
+ const badge=$('#cloudSettings')
+ if(badge){
+  badge.classList.toggle('storageWarning',!!alert)
+  badge.title=alert||'Cloud & sync'
+  badge.ariaLabel=alert?'Cloud & sync · '+alert:'Cloud & sync'
+ }
+ const box=$('#googleStorage')
+ if(!box)return
+ box.hidden=!connected;box.replaceChildren()
+ if(!connected)return
+ box.dataset.state=alert?'warning':'normal'
+ box.append(el('strong',alert||'Google storage'))
+ if(q){
+  if(q.limit!==null){
+   const meter=el('progress','');meter.max=100;meter.value=q.percent;meter.ariaLabel='Google storage used'
+   box.append(meter,el('div',fmtStorage(q.used)+' of '+fmtStorage(q.limit)+' used · '+(q.percent===100?100:Math.floor(q.percent*10)/10)+'%'))
+   box.append(el('b',fmtStorage(q.free)+' remaining'))
+  }else box.append(el('div',fmtStorage(q.used)+' used · Google did not report a limit'))
+  box.append(el('small',(q.drive===null?'':'Drive uses '+fmtStorage(q.drive)+'. ')+'Total includes Gmail, Drive and Photos.'),el('small','Checked '+new Date(q.at).toLocaleString()))
+ }else box.append(el('small',syncing||checkingStorage?'Checking storage…':'Storage usage unavailable.'))
+ if(cloudPrefs.uploadBlocked)box.append(el('small','Google refused an upload. Free space and retry sync.'))
+ const check=button(checkingStorage?'Checking…':'Refresh storage',refreshGoogleStorage)
+ check.disabled=syncing||checkingStorage
+ const manage=button('Manage storage',()=>{
+  const url='https://one.google.com/storage'
+  if(ipadUI)window.open(url,'_blank','noopener,noreferrer')
+  else nativeCall('openLink',url)
+ })
+ box.append(actions(check,manage))
+}
+async function checkGoogleStorage(token){
+ const id=++quotaRequest
+ try{
+  const r=await fetch('https://www.googleapis.com/drive/v3/about?fields=storageQuota(usage,limit,usageInDrive)',{
+   headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout?.(10000)
+  })
+  if(!r.ok)return false
+  const q=googleQuota((await r.json()).storageQuota)
+  if(!q||id!==quotaRequest||cloudPrefs.provider!=='google')return false
+  cloudPrefs.googleStorage=JSON.stringify(q)
+  if(q.free>0)delete cloudPrefs.uploadBlocked
+  const alert=storageAlert(q)
+  if(alert&&cloudPrefs.quotaWarning!==q.severity)toast(alert+' · '+fmtStorage(q.free)+' remaining')
+  cloudPrefs.quotaWarning=q.severity
+  renderGoogleStorage()
+  return true
+ }catch{return false}
+}
+async function refreshGoogleStorage(){
+ if(checkingStorage||syncing||cloudPrefs.provider!=='google')return
+ const epoch=storageEpoch
+ checkingStorage=true;renderGoogleStorage()
+ try{
+  const token=await nativeCall('auth',{provider:'google',mode:'refresh'})
+  if(epoch!==storageEpoch)return
+  if(!await checkGoogleStorage(token))throw Error()
+ }catch{
+  if(epoch===storageEpoch)$('#googleStorage')?.append(el('small','Refresh failed. Check your connection or reconnect Drive.'))
+ }finally{
+  checkingStorage=false
+  const btn=$('#googleStorage button')
+  if(btn){btn.disabled=false;btn.textContent='Refresh storage'}
+ }
 }
 
 const ipadClient="13578863364-ea38poudrfh5quhfu8colr8tlhstu5g7.apps.googleusercontent.com"
@@ -4341,7 +4459,7 @@ async function prepareOffline(){
    if(worker.state==='redundant'&&!registration.active)offlineLabel.textContent='Offline setup failed · reload online'
   })
   await navigator.serviceWorker.ready
-  offlineLabel.textContent='Ready offline · 1.7.0'
+  offlineLabel.textContent='Ready offline · 1.7.1'
   navigator.storage?.persist?.().catch(()=>{})
  }catch{offlineLabel.textContent='Offline setup unavailable · use HTTPS'}
 }
@@ -4391,10 +4509,10 @@ const accountButton=button('Account',()=>drivePanel(true))
 accountButton.id='accountButton'
 $('#library article header').append(accountButton)
 async function signOutWeb(){
- if(syncing||accountBusy)return false
+ if(syncing||accountBusy||checkingStorage)return false
  accountBusy=true
  try{
-  driveSession=null;cloudMessage=''
+  driveSession=null;cloudMessage='';clearGoogleStorage()
   for(const key of ['provider','driveUser','driveName','lastDigest','synced','librarySpace','selection'])delete cloudPrefs[key]
   await useSpace('')
   ipadSync()
@@ -4407,6 +4525,7 @@ function drivePanel(account=false){
  const status=el('p',syncing?'Syncing…':cloudMessage||cloudPrefs.synced||'')
  box.append(el('p',linked?'Linked to '+cloudPrefs.driveName+(cloudPrefs.deviceSync==='off'?' · Cloud PDFs only':' · Device and cloud PDFs'):account?'Sign in to see your Google Drive library. Your device PDFs stay here and will not be uploaded by signing in.':'Optional sync shares your entire Lumos library with a Lumos folder in Google Drive.'))
  box.append(el('p','Offline edits stay on this iPad. Sync runs while Lumos is open and authorized. Reconnect when the session expires.'),status)
+ if(linked)storagePanel(box)
  const run=button(hasDrive()?'Sync now':linked?'Reconnect Google Drive':account?'Sign in with Google':'Connect Google Drive',async()=>{
   if(syncing)return
   accountOnly=account
@@ -4450,6 +4569,7 @@ setInterval(ipadSync,90000)
 window.addEventListener('online',ipadSync)
 document.addEventListener('visibilitychange',ipadSync)
 ipadSync()
+renderGoogleStorage()
 
 async function ipadBookBytes(book){
  let data
