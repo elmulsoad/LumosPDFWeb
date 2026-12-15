@@ -742,7 +742,7 @@ html.readingPhone:not(.readingDown) #reader #verticalScroll{top:calc(var(--reade
 #reader #scroll.marksOff :is(.overlay,.strokes,.typedMark,.placedObject,.commentPin){display:none!important}
 #scroll.placing,#scroll.placing *{cursor:crosshair;touch-action:none;user-select:none}
 .placedObject{position:absolute;pointer-events:none;z-index:2}
-svg.placedObject{left:0;top:0;width:100%;height:100%}
+#reader #scroll .sheet svg.placedObject{left:0;top:0;width:100%;height:100%}
 #reader #scroll.spread{display:grid;grid-template-columns:max-content max-content;gap:10px;align-content:start;align-items:start;justify-content:safe center}
 #reader #scroll.spread .sheet{margin:0!important}
 #reader #scroll.spread .sheet:nth-child(odd){grid-column:1}
@@ -791,6 +791,48 @@ dialog:has(.settingsPage){width:min(560px,96vw);max-height:94dvh}
 html.darkUI #body #googleStorage[data-state=warning] strong{color:#ffcb80}
 #googleStorage small{font-size:12px;line-height:1.45;opacity:.83}
 #googleStorage .actions{flex-wrap:wrap;gap:6px}
+
+#librarySettings{order:3}
+#reader #bar #bookView svg{width:18px;height:18px}
+#reader #bar #bookView[aria-pressed=true],#reader .navigationDock button[aria-pressed=true]{color:#fff;background:#117764}
+#reader .navigationDock{display:flex;flex:none;border-right:1px solid #8899aa36;background:#fafbfc;color:#283542}
+.darkUI #reader .navigationDock{background:#242424;color:#eee}
+.navigationDock nav{padding:6px 4px;border-right:1px solid #8996a32b}
+#reader .navigationDock button{display:block;color:inherit;background:transparent;padding:9px;border-radius:8px;text-align:left;overflow-wrap:anywhere;white-space:normal}
+#reader .navigationDock nav button{margin-bottom:5px}
+#reader .navigationDock button:hover,#librarySettings:hover,#reader #readerSettings:hover{background:#8996a331}
+#reader .navigationDock svg{width:19px;height:19px}
+.navigationDock>section{width:min(240px,25vw);overflow:auto;padding:8px;scrollbar-width:thin;font-size:13px}
+.navigationDock header{display:flex;justify-content:space-between;align-items:center;font-weight:600;padding-left:8px}
+.navigationDock details{padding-left:10px}
+.navigationDock summary{cursor:pointer}
+#reader .navigationDock summary button{display:inline;max-width:85%}
+#body .fileLocation{font-size:13px;overflow-wrap:anywhere;text-align:left;padding:12px;background:#8796ad19;border-radius:10px;line-height:1.6;user-select:text}
+.fileLocation small{display:block}
+.androidReader dialog #body .phoneGrid{gap:6px}
+.androidReader dialog #body .phoneGrid button,.androidReader dialog #body .phoneSheet>button{min-height:42px;gap:10px;font-size:14px;font-weight:500;padding:11px 12px;border:1px solid #8697a625;border-radius:10px;background:#8596a60d;box-shadow:none}
+.androidReader dialog #body .phoneAction svg{color:#117764;width:18px;height:18px}
+.darkUI.androidReader dialog #body .phoneAction svg{color:#82d9c3}
+.androidReader dialog #body .phoneSheet button:hover,.androidReader dialog #body .settingsPage button:hover{background:#40a18d26;border-color:#40a18d70}
+#body .settingsPage h3{font:600 13px system-ui;letter-spacing:.04em;margin:16px 10px 6px}
+dialog:has(.printStage){width:min(94vw,780px);max-width:94vw}
+#body .printStage{width:100%;height:60vh;overflow:auto;background:#737a8633;border-radius:10px}
+.printStage canvas{display:block;margin:auto;width:100%;height:100%;object-fit:contain}
+.printStage.large canvas{width:160%;height:auto;max-width:none}
+#previewStatus{white-space:nowrap}
+#scroll:not(.marking,.placing,.erasing,.commentMode,.textTool,.typeHere,.changeHere) img.placedObject{pointer-events:auto;cursor:move;touch-action:none}
+#scroll .pictureFrame{position:absolute;box-sizing:border-box;outline:2px solid #1675ea;cursor:move;z-index:5;touch-action:none;user-select:none}
+.pictureFrame.cropping{box-shadow:0 0 0 300vmax #1116;outline:2px dashed white;background:linear-gradient(90deg,transparent 33%,#fff8 33.2%,transparent 33.6%,transparent 66%,#fff8 66.2%,transparent 66.6%)}
+.pictureFrame i{pointer-events:auto;position:absolute;display:block;border:2px solid #1675ea;background:white;border-radius:50%;width:14px;height:14px;touch-action:none}
+.pictureFrame i:before{content:'';position:absolute;inset:-8px}
+.pictureFrame [data-corner=nw]{left:-7px;top:-7px;cursor:nwse-resize}
+.pictureFrame [data-corner=se]{right:-7px;bottom:-7px;cursor:nwse-resize}
+.pictureFrame [data-corner=sw]{left:-7px;bottom:-7px;cursor:nesw-resize}
+.pictureFrame [data-corner=ne]{right:-7px;top:-7px;cursor:nesw-resize}
+#reader .pictureTools{display:flex;position:absolute;gap:3px;background:#21272e;color:white;border-radius:9px;padding:4px;box-shadow:0 4px 16px #0003;z-index:1}
+#reader .pictureTools button{border:0;background:transparent;color:white;font:500 13px system-ui;padding:6px 9px;white-space:nowrap}
+#reader .pictureTools button:hover{background:#ffffff24}
+@media(max-width:430px){.androidReader dialog #body .phoneGrid button{padding:8px;gap:6px;font-size:13px}}
 
 html[data-ipad]{-webkit-text-size-adjust:100%;font-family:system-ui}
 [data-ipad] body{font-family:system-ui;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}

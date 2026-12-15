@@ -59,7 +59,7 @@ async function sync(){
  let changed=false
  for(const row of events)if(row.seq>seq){const event=JSON.parse(row.payload);if(event._stamp?.[0]>1000000000000&&books.has(event.id))books.get(event.id).modified=Math.max(books.get(event.id).modified||0,event.type==="page"?0:event._stamp[0]);delete event._stamp;apply(event);seq=row.seq;changed=true}
  $('#status').textContent=installed?'● On device':'● Connected'
- if(changed){if(!current)draw();if(!collectionMenu.hidden)listCollections();if(current){await applyNative(opened.get(current.id));if(current)overlay()}}
+ if(changed){if(!current)draw();if(!collectionMenu.hidden)listCollections();if(current){await applyNative(opened.get(current.id));if(current){overlay();refreshDock?.()}}}
 }
 async function start(){
  try{await sync()}catch(e){if($('#login').hidden)toast(installed?'Could not open local library. '+e.message:'Cannot reach the library. Reload to retry.');return}
@@ -161,7 +161,7 @@ async function browserSave(book,data,asCopy){
  if(asCopy&&source&&await handle.isSameEntry(source.handle))throw Error('Choose a different name.')
  const writer=await handle.createWritable()
  try{await writer.write(data);await writer.close()}catch(e){await writer.abort().catch(()=>{});throw e}
- if(!asCopy)await rememberSource(book.id,{handle,hash:await hash(data)})
+ if(!asCopy)await rememberSource(book.id,{...source,handle,hash:await hash(data)})
  return true
 }
 const options=data=>({data,cMapUrl:'./vendor/cmaps/',cMapPacked:true,standardFontDataUrl:'./vendor/standard_fonts/',wasmUrl:'./vendor/wasm/',iccUrl:'./vendor/iccs/',isEvalSupported:false})
@@ -173,7 +173,8 @@ $('#files').onchange=async e=>{
  if(file.size>512*1024*1024)throw Error('512 MB limit')
  const check=pdf.getDocument(options(await file.arrayBuffer()));try{await check.promise}finally{await check.destroy()}
  const id=await api('pdf?title='+encodeURIComponent(file.name.replace(/\.pdf$/i,'')),file)
- if(pickedFiles.has(file))await rememberSource(id,{handle:pickedFiles.get(file),hash:id})
+ if(ipadUI&&file.webkitRelativePath)try{localStorage.setItem("relative."+id,file.webkitRelativePath)}catch{}
+ if(pickedFiles.has(file))await rememberSource(id,{handle:pickedFiles.get(file),hash:id,path:file.lumosPath})
  if(list)await save({type:'member',id,list,on:true})
  await sync()
  }catch(err){failures.push(file.name+' — '+err.message)}
@@ -181,7 +182,7 @@ $('#files').onchange=async e=>{
  if(failures.length)modal('Import failed').append(el('p',failures.join(' • ')))
 }
 
-function setMarker(on){cancelPlacement();commentMode=false;$('#comment').classList.remove('on');$('#scroll').classList.remove('commentMode');modeUI('');resetEdit();stopErasing();textTool="";clearTimeout(touchApply);$("#scroll").classList.remove("textTool");cancelPen();writing=false;penPanel.hidden=true;penUI();picking='';marker=on;updateTools();updateDrawing()}
+function setMarker(on){endPicture();cancelPlacement();commentMode=false;$('#comment').classList.remove('on');$('#scroll').classList.remove('commentMode');modeUI('');resetEdit();stopErasing();textTool="";clearTimeout(touchApply);$("#scroll").classList.remove("textTool");cancelPen();writing=false;penPanel.hidden=true;penUI();picking='';marker=on;updateTools();updateDrawing()}
 
 
 $('#marks').onclick=()=>{
@@ -1105,7 +1106,7 @@ async function exportMarked(asCopy=false,sharing=false,printing=false){
  const ok=ipadUI&&!asCopy?await browserSave(book,data,false):installed?await nativeCall('save',{bytes:data,title:book.title,id:book.id,asCopy}):await browserSave(book,data,asCopy)
  if(ok==='library')return toast(localOnly)
  if(ok)toast(asCopy?'Copy saved':'Changes saved to the original PDF')
- }catch(e){if(e.name!=='AbortError')toast((sharing?'Could not share the PDF. ':'Could not save the PDF. ')+e.message)}
+ }catch(e){if(e.name!=='AbortError')toast((printing?'Could not print the PDF. ':sharing?'Could not share the PDF. ':'Could not save the PDF. ')+e.message)}
  finally{exporting=false}
 }
 
@@ -1151,6 +1152,10 @@ function updateDrawing(){
  scroller.classList.toggle('marking',!!(writing||marker||eraseMode))
 }
 function drawSlot(slot){
+ if(picture?.slot===slot){
+  const saved=current.marks.get(picture.m.mark)
+  if(!saved||saved.image!==picture.m.image||saved.rect.some((n,i)=>n!==picture.m.rect[i]))endPicture()
+ }
  if(!slot.ready)return
  const {base,overlay:over,strokes:svg,num}=slot
  for(const n of slot.querySelectorAll(".placedObject"))n.remove()
@@ -1220,6 +1225,7 @@ function unloadSlot(slot){
  visibleSlots.delete(slot)
 }
 async function render(anchor){
+ endPicture()
  if(!doc)return
  const token=++renderId,source=doc,n=page
  hideMenu();penPanel.hidden=true;metrics()
@@ -1336,7 +1342,7 @@ function endGesture(e){
 }
 scroller.addEventListener('touchend',endGesture);scroller.addEventListener('touchcancel',endGesture)
 function switchMode(){
- spread=false
+ spread=false;syncBookButton()
  continuous=!continuous;localStorage.pagesMode=continuous?'continuous':'single';updateMode();render()
 }
 function updateMode(){commands.get('flow').classList.toggle('on',continuous);commands.get('flow').setAttribute('aria-pressed',String(continuous))}
@@ -1865,7 +1871,7 @@ function pickMark(slot,m,e,hits=[m]){
  move.id='moveInk';controls.append(move)
  }
  const del=button('Delete',()=>removeSelected(m));del.className='deleteMark';controls.append(del)
- if(m.kind==='image')menu.replaceChildren(el('strong','Image'),controls)
+ if(m.kind==='image'){controls.prepend(button('Edit image',()=>editPicture(slot,m)));menu.replaceChildren(el('strong','Image'),controls)}
  else menu.replaceChildren(title,colors(m.color||'#ffdf38',choose),controls)
  if(hits.length>1){
  const next=button('Next overlapping mark · '+(hits.indexOf(m)+1)+' / '+hits.length,()=>pickMark(slot,hits[(hits.indexOf(m)+1)%hits.length],e,hits))
@@ -2541,11 +2547,12 @@ function phoneView(){
  b.dataset.mode=mode;b.setAttribute('aria-pressed',String((localStorage.theme||'day')===mode));modes.append(b)
  }
  const fit=whole=>{fitPage=whole;scale=1;close();render()}
- sheet.append(modes,button('Table of contents',outlinePanel),button('Reading mode',()=>reflowPage(page)),button(spread?'Exit book view':'Two-page book view',toggleSpread),button(annotationsOff?'Show annotations':'Hide annotations',toggleAnnotations),phoneAction('Fit width','width',()=>fit(false)),phoneAction('Fit whole page','fit',()=>fit(true)),
+ sheet.append(modes,phoneAction('Table of contents','contents',outlinePanel),phoneAction('Reading mode','paper',()=>reflowPage(page)),phoneAction(annotationsOff?'Show annotations':'Hide annotations','marks',toggleAnnotations),phoneAction('Fit width','width',()=>fit(false)),phoneAction('Fit whole page','fit',()=>fit(true)),
  phoneAction(continuous?'Single page':'Continuous scroll','pages',()=>{close();switchMode()}),
  phoneAction('Thumbnails','browse',()=>{close();$('#browse').click()}),
  phoneAction('Bookmarks','bookmarks',()=>{close();$('#bookmarks').click()}),
  phoneAction(document.documentElement.classList.contains('darkUI')?'Light interface':'Dark interface',document.documentElement.classList.contains('darkUI')?'sun':'moon',()=>{close();uiSwitches[0].click()}))
+ if(!wideTabs)sheet.append(phoneAction('Settings','gear',settingsPanel))
 }
 function phoneFiles(){
  const sheet=phoneSheet('Open PDFs')
@@ -2562,19 +2569,19 @@ function phoneFiles(){
 function phoneMore(){
  const sheet=phoneSheet('Tools')
  const grid=el('div','');grid.className='phoneGrid';sheet.append(grid)
- grid.append(button('Contents',outlinePanel),button('Insert image',insertPicture),button('PDF details',()=>bookPanel(current)),button('Settings',settingsPanel))
- if(desktopUI||windowsMouse)grid.append(button('Print…',printPdf))
+ grid.append(phoneAction('Contents','contents',outlinePanel),phoneAction('Insert image','picture',insertPicture),phoneAction('PDF details','info',()=>bookPanel(current)))
+ grid.append(phoneAction('Print preview','print',printPdf))
  for(const [label,key,id] of [
  ['Open PDF','plusDoc','open'],['Redo','redo','redo'],['Save As…','copy','saveAs'],['Comment','comment','comment'],
  ['Add text','type','type'],['Edit text','edit','change'],['Annotations','marks','marks'],['Organize pages','pages','arrange'],
- ['Collections','folder','organize'],['Share PDF','share','share'],['About','info','about']]){
+ ['Collections','folder','organize'],['Share PDF','share','share']]){
  grid.append(phoneAction(label,key,()=>{
  close()
  if(id==='open')library()
  else if(id==='organize'){
  collectionToggle.click();collectionMenu.style.top=topBar.getBoundingClientRect().bottom+4+'px'
  }else if(id==='share')exportMarked(false,true)
- else if(id==='about')aboutLumos()
+
  else commands.get(id).click()
  }))
  }
@@ -2997,13 +3004,14 @@ folderInput.onchange=async()=>{
 }
 async function importLinkedFolder(){
  const root=await window.showDirectoryPicker({mode:'read'})
- const pending=[root],files=[]
+ const pending=[[root,root.name]],files=[]
  while(pending.length){
-  for await(const entry of pending.pop().values()){
-   if(entry.kind==='directory')pending.push(entry)
+  const [folder,path]=pending.pop()
+  for await(const entry of folder.values()){
+   if(entry.kind==='directory')pending.push([entry,path+'/'+entry.name])
    else if(/\.pdf$/i.test(entry.name)){
     const file=await entry.getFile()
-    pickedFiles.set(file,entry);files.push(file)
+    file.lumosPath=path+'/'+entry.name; pickedFiles.set(file,entry);files.push(file)
    }
   }
  }
@@ -3148,7 +3156,7 @@ function aboutLumos(){
  const box=modal('About Lumos')
  const panel=el('section','');panel.className='aboutLumos'
  const badge=el('img','');badge.src=ipadUI?'./icon192.png':'/icon192.png';badge.alt=''
- panel.append(badge,el('h3','Lumos PDF Reader'),el('small','Version 1.7.1'),el('p','Read, annotate, and organize your PDFs on Windows, Android, and the web. Work offline, write with a pen, and keep your library in sync with optional Google Drive integration.'),el('strong','Created by Elmul'))
+ panel.append(badge,el('h3','Lumos PDF Reader'),el('small','Version 1.8.0'),el('p','Read, annotate, and organize your PDFs on Windows, Android, and the web. Work offline, write with a pen, and keep your library in sync with optional Google Drive integration.'),el('strong','Created by Elmul'))
  panel.append(button('Third-party licenses',()=>{
   const list=modal('Third-party licenses')
   for(const [name,text] of Object.entries(readerLicenses)){
@@ -3185,7 +3193,7 @@ paths.info='M12 11v6m0-10v.5M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0'
 if(androidUI){
  const shareButton=toolButton('sharePdf','Share PDF',()=>exportMarked(false,true))
  shareButton.append(icon('share'));topBar.insertBefore(shareButton,fold)
- const about=button('About',aboutLumos);about.id='aboutLumos';$('.intro').append(about)
+
 }
 if(androidUI&&!wideTabs){
  const root=document.documentElement
@@ -3380,6 +3388,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeCollections()})
 let spread=false,annotationsOff=false,favoritesOnly=false,placement=null
 const visitedPages=[]
 function resetReading(){
+ closeDock()
  visitedPages.length=0
  annotationsOff=false
  scroller.classList.remove('marksOff')
@@ -3390,7 +3399,8 @@ function toggleAnnotations(){
  scroller.classList.toggle('marksOff',annotationsOff)
 }
 function toggleSpread(){
- close();spread=!spread
+ if(!bookButton)return
+ if(dialog.open)close();spread=!spread;syncBookButton()
  if(spread){continuous=true;fitPage=false}
  updateMode();render()
 }
@@ -3443,8 +3453,9 @@ function addPageLinks(s,items,v){
   s.append(n)
  }
 }
-async function outlinePanel(){
- const box=modal('Table of contents'),tree=el('section',''),source=doc
+async function outlinePanel(host){
+ const tree=el('section',''),source=doc
+ const box=host instanceof HTMLElement?host:modal('Table of contents')
  box.append(tree);tree.textContent='Loading…'
  try{
   const outline=await source.getOutline()
@@ -3527,7 +3538,7 @@ scroller.addEventListener('contextmenu',e=>{
  }
  const b=slot.getBoundingClientRect()
  const opts=[['Back',backToPage],['Go to page…',()=>{const input=el('input','');input.type='number';input.value=page;modal('Go to page').append(input,button('Go',()=>{close();jumpToPage(+input.value)}))}],['Reading view',phoneView],['Add comment',()=>openComment(slot,{id:current.id,type:'note',kind:'comment',page:slot.num,mark:uuid(),x:clamp((e.clientX-b.left)/b.width),y:clamp((e.clientY-b.top)/b.height),text:''},false)]]
- if(desktopUI||windowsMouse)opts.push(['Print…',printPdf])
+ if(desktopUI||windowsMouse)opts.push(['Print preview',printPdf])
  shortMenu(e,opts)
 },true)
 document.addEventListener('keydown',e=>{
@@ -3547,16 +3558,19 @@ function cancelPlacement(){
 function startPlacement(props){
  closeMarkup();close();setMarker(false)
  if(annotationsOff)toggleAnnotations()
+ if(props.shape)localStorage.shapeColor=props.color
  placement=props;scroller.classList.add('placing')
  toast('Drag on a page to place '+(props.shape||'the image')+'.')
 }
 function shapePanel(){
  closeMarkup();setMarker(false)
  const box=modal('Shapes & lines')
- let color=penColor
+ let color=localStorage.shapeColor||'#2257db'
  const size=el('select','');size.ariaLabel='Stroke width'
  for(const n of penSizes)size.add(new Option(n+' pt',n,false,n===penSize))
- box.append(colors(color,c=>{color=c;for(const b of box.querySelectorAll('.swatches button'))b.setAttribute('aria-pressed',String(b.style.backgroundColor===c))}),size)
+ const swatches=el('div','')
+ function update(c){color=c;swatches.replaceChildren(colors(c,update))}
+ update(color);box.append(swatches,size)
  for(const shape of ['Line','Arrow','Rectangle','Ellipse'])box.append(button(shape,()=>startPlacement({kind:'shape',shape,color,weight:+size.value})))
 }
 function insertPicture(){
@@ -3678,6 +3692,8 @@ async function printBytes(data){
  root.id='printPages';document.body.append(root)
  try{
   const src=await job.promise
+  if(!await previewPages(src))return
+  if(window.LumosAndroid)return await nativeCall("print",{bytes:data,title:current.title,pages:src.numPages})
   for(let i=1;i<=src.numPages;i++){
    const p=await src.getPage(i),v=p.getViewport({scale:1.7}),canvas=el('canvas','')
    canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height)
@@ -3696,7 +3712,7 @@ function libraryExtras(nav){
  const favorite=button('☆ Favorites',()=>{favoritesOnly=true;active='';$('#search').value='';draw()})
  favorite.classList.toggle('on',favoritesOnly)
  favorite.append(el('small',String([...books.values()].filter(b=>b.favorite).length)))
- nav.append(favorite,button('Search inside PDFs',librarySearch),button('Settings',settingsPanel))
+ nav.append(favorite,button('Search inside PDFs',librarySearch))
 
 }
 $('#search').placeholder='Search titles and tags · Enter for text'
@@ -3705,7 +3721,7 @@ function saveMetadata(b,changes){
  return save({id:b.id,type:'meta',tags:b.tags||[],favorite:!!b.favorite,modified:Date.now(),...changes})
 }
 function bookActions(b){
- return [['Open',()=>{close();openBook(b)}],[b.favorite?'Remove favorite':'☆ Favorite',()=>saveMetadata(b,{favorite:!b.favorite})],['Tags',()=>tagsPanel(b)],['Sync',()=>selectivePanel(b.id)],['History',()=>historyPanel(b)]]
+ return [['Open',()=>{close();openBook(b)}],[b.favorite?'Remove favorite':'☆ Favorite',()=>saveMetadata(b,{favorite:!b.favorite})],['File location',()=>bookPanel(b)],['Tags',()=>tagsPanel(b)],['Sync',()=>selectivePanel(b.id)],['History',()=>historyPanel(b)]]
 }
 function decorateBook(b,cover,card){
  if(b.favorite)cover.querySelector('b').prepend('★ ')
@@ -3722,8 +3738,9 @@ function decorateBook(b,cover,card){
 }
 function bookPanel(b){
  const box=modal(b.title)
+ showLocation(box,b)
  box.append(el('p',b.modified?'Last modified '+new Date(b.modified).toLocaleString():'No recorded edits'))
- for(const [label,fn] of bookActions(b))if(label!=='Open'||!current)box.append(button(label,()=>{close();fn()}))
+ for(const [label,fn] of bookActions(b))if(label!=='File location'&&(label!=='Open'||!current))box.append(button(label,()=>{close();fn()}))
 }
 function tagsPanel(b){
  const box=modal('Tags'),input=el('input','')
@@ -3892,7 +3909,7 @@ async function conflictPanel(){
   row.append(actions(button('Keep device',()=>resolve('local')),button('Use cloud',()=>resolve('remote'))));root.append(row)
  }
 }
-const lumosVersion='1.7.1'
+const lumosVersion='1.8.0'
 function dueUpdate(version,now=Date.now()){
  const prior=JSON.parse(localStorage.updateNotice||'null')
  if(prior?.version===version&&(prior.count>=2||now-prior.time<7*86400000))return false
@@ -3941,6 +3958,193 @@ async function openPendingPdfs(){
 }
 
 
+Object.assign(paths,{
+ gear:'M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.4-1.7 2.2.2 2.3L22 14l-2 4-2.7-.5-1.8 1.4L15 22H9l-.5-3.1-1.8-1.4L4 18l-2-4 1.7-1.9.2-2.3L2.2 7.6 5 4.2l2.4 1.3 2-.9Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+ contents:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',
+ picture:'M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M17 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+ print:'M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1',
+ book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'
+})
+for(const [i,id] of ['readerSettings','librarySettings'].entries()){
+ if(!wideTabs&&!i)continue
+ const gear=toolButton(id,'Settings',settingsPanel)
+ gear.className='themeSwitch';gear.append(icon('gear'));uiSwitches[i].after(gear)
+}
+const bookButton=window.LumosAndroid||/Android/i.test(navigator.userAgent)?null:toolButton('bookView','Two-page book view',toggleSpread)
+function syncBookButton(){
+ if(!bookButton)return
+ bookButton.setAttribute('aria-pressed',String(spread))
+ bookButton.title=bookButton.ariaLabel=spread?'Exit book view':'Two-page book view'
+}
+if(bookButton){bookButton.append(icon('book'));bar.append(bookButton);syncBookButton()}
+async function showLocation(box,b){
+ const row=el('div',''),value=el('div','Checking…')
+ row.className='fileLocation';row.append(el('strong','File location'),value);box.append(row)
+ try{
+  const source=ipadUI?await linkedSource(b.id):null
+  const path=desktopUI||window.LumosAndroid?await nativeCall('location',b.id):source?.path||source?.handle?.name||localStorage.getItem('relative.'+b.id)
+  const cloud=typeof accountIds!=='undefined'&&accountIds.has(b.id)&&!deviceIds.has(b.id)
+  value.textContent=path||(cloud?'Synced library':'Lumos library on this device')+' / '+b.title+'.pdf'
+  if(source&&!source.path)value.append(el('small','The browser hides the full path.'))
+ }catch{value.textContent='Location unavailable'}
+}
+const dock=el('aside',''),dockNav=el('nav',''),dockBody=el('section','')
+let refreshDock=null
+function closeDock(){
+ refreshDock=null
+ dockBody.hidden=true;dockBody.replaceChildren()
+ for(const b of dockNav.children)b.setAttribute('aria-pressed','false')
+}
+if(desktopUI){
+ dock.className='navigationDock';dock.append(dockNav,dockBody);desk.prepend(dock);dockBody.hidden=true
+ for(const [key,title] of [['contents','Table of contents'],['bookmarks','Bookmarks'],['marks','Annotations'],['browse','Thumbnails'],['find','Find']]){
+  const item=toolButton('dock-'+key,title,()=>{
+   if(key==='browse'||key==='find')return commands.get(key).click()
+   if(!current)return
+   const anchor=activeSlot&&anchorAt(),was=item.getAttribute('aria-pressed')==='true'
+   closeDock()
+   if(!was){
+    item.setAttribute('aria-pressed','true');dockBody.hidden=false
+    const head=el('header',title),list=el('div','')
+    const x=button('×',()=>item.click());x.ariaLabel='Close panel';head.append(x);dockBody.append(head,list)
+    if(key==='contents')outlinePanel(list)
+    else{
+     const bookmarks=key==='bookmarks'
+     refreshDock=()=>{
+     list.replaceChildren(button(bookmarks?'＋ Bookmark page':'Manage annotations',()=>commands.get(key).click()))
+     for(const m of [...current.marks.values()].sort((a,b)=>a.page-b.page)){
+      if((m.kind==='bookmark')!==bookmarks)continue
+      list.append(button(m.page+' · '+(m.text||labelFor(m)),()=>jumpToPage(m.page)))
+     }
+     if(list.children.length===1)list.append(el('p','No '+title.toLowerCase()+' yet.'))
+     }
+     refreshDock()
+    }
+   }
+   if(activeSlot)render(anchor)
+  })
+  item.append(icon(key));dockNav.append(item)
+ }
+}
+
+
+function previewPages(src){
+ const box=modal('Print preview'),stage=el('div',''),status=el('span',''),canvas=el('canvas','')
+ let n=Math.min(page,src.numPages),large=false,accepted=false
+ const prev=button('‹',()=>show(n-1)),next=button('›',()=>show(n+1))
+ const zoom=button('Zoom in',()=>{large=!large;stage.classList.toggle('large',large);zoom.textContent=large?'Fit page':'Zoom in'})
+ const print=button('Print…',()=>{accepted=true;close()})
+ prev.ariaLabel='Previous preview page';next.ariaLabel='Next preview page'
+ stage.className='printStage';stage.append(canvas)
+ print.className='primary';print.id='previewPrint';next.id='previewNext';status.id='previewStatus'
+ box.append(stage,actions(prev,status,next,zoom,print))
+ async function show(index){
+  prev.disabled=next.disabled=print.disabled=true;status.textContent='Loading…'
+  try{
+   const p=await src.getPage(index),base=p.getViewport({scale:1})
+   const v=p.getViewport({scale:1600/Math.max(base.width,base.height)})
+   canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height)
+   await p.render({canvasContext:canvas.getContext('2d'),viewport:v}).promise
+   n=index;status.textContent=n+' / '+src.numPages;stage.scrollTo(0,0)
+   prev.disabled=n===1;next.disabled=n===src.numPages;print.disabled=false
+   p.cleanup()
+  }catch{status.textContent='Preview unavailable'}
+ }
+ show(n)
+ return new Promise(resolve=>dialog.addEventListener('close',()=>resolve(accepted),{once:true}))
+}
+
+// The frame uses page fractions, just like the image in the saved document.
+let picture=null
+function endPicture(){
+ if(!picture)return
+ picture.frame.remove();picture=null
+}
+function editPicture(slot,m){
+ endPicture();hideMenu()
+ const frame=el('div',''),panel=el('div',''),crop=button('Crop',()=>{pic.cropping=true;refresh()})
+ const pic=picture={frame,m,slot,rect:[...m.rect],cropping:false}
+ frame.className='pictureFrame';panel.className='pictureTools'
+ const done=button('Done',async()=>{
+  if(!pic.cropping)return endPicture()
+  const [x,y,w,h]=pic.rect,[a,b,u,v]=pic.m.rect
+  try{
+   done.disabled=true
+   const img=new Image();img.src=m.image;await img.decode()
+   if(pic!==picture)return
+   const canvas=el('canvas','')
+   canvas.width=Math.max(1,Math.round(img.width*w/u));canvas.height=Math.max(1,Math.round(img.height*h/v))
+   canvas.getContext('2d').drawImage(img,(x-a)*img.width/u,(y-b)*img.height/v,w*img.width/u,h*img.height/v,0,0,canvas.width,canvas.height)
+   const image=canvas.toDataURL(m.image.startsWith('data:image/jpeg')?'image/jpeg':'image/png',.9)
+   if(image.length>1500000)throw Error()
+   endPicture();await save({...pic.m,image,rect:[x,y,w,h]})
+  }catch{toast('Unable to crop this image.')}finally{done.disabled=false}
+ })
+ const cancel=button('Cancel',endPicture),del=button('Delete',()=>{endPicture();removeSelected(m)})
+ panel.append(crop,del,cancel,done);frame.append(panel)
+ for(const corner of ['nw','ne','se','sw']){
+  const handle=el('i','');handle.dataset.corner=corner;frame.append(handle)
+ }
+ function refresh(){
+  const [x,y,w,h]=pic.rect
+  Object.assign(frame.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'})
+  frame.classList.toggle('cropping',pic.cropping)
+  crop.hidden=del.hidden=pic.cropping;cancel.hidden=!pic.cropping;done.textContent=pic.cropping?'Apply crop':'Done'
+  const r=slot.getBoundingClientRect(),edge=scroller.getBoundingClientRect()
+  panel.style.left=Math.max(Math.max(edge.left,r.left)+5-r.left-x*r.width,Math.min(0,Math.min(r.right,edge.right)-10-panel.offsetWidth-r.left-x*r.width))+'px'
+  panel.style.top=Math.max(Math.max(edge.top,r.top)+5-y*r.height-r.top,Math.min(-50,Math.min(r.bottom,edge.bottom)-52-y*r.height-r.top))+'px'
+ }
+ slot.append(frame);refresh()
+ pic.refresh=refresh
+ return pic
+}
+scroller.addEventListener('scroll',()=>picture?.refresh(),{passive:true})
+document.addEventListener('pointerdown',e=>{
+ if(picture&&!picture.frame.contains(e.target))endPicture()
+},true)
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){endPicture();cancelPlacement()}})
+scroller.addEventListener('pointerdown',e=>{
+ if(placement||e.button!==0||!e.isPrimary||marker||writing||eraseMode||commentMode||typingMode||textTool||editor||annotationsOff)return
+ const slot=e.target.closest('.sheet')
+ if(!slot?.ready||e.target.closest('.pictureTools,.commentPin'))return
+ const img=e.target.closest('img.placedObject')
+ if(!img&&!e.target.closest('.pictureFrame'))return
+ const mark=img?current.marks.get(img.dataset.mark):picture?.m
+ if(!mark)return
+ e.preventDefault();e.stopImmediatePropagation();getSelection().removeAllRanges()
+ const pic=img?editPicture(slot,mark):picture
+ const r=slot.getBoundingClientRect(),[x,y,w,h]=pic.rect,corner=e.target.dataset.corner
+ const [a,b,u,v]=pic.cropping?mark.rect:[0,0,1,1]
+ const node=[...slot.querySelectorAll('img.placedObject')].find(n=>n.dataset.mark===mark.mark)
+ const limit=(n,lo,hi)=>Math.max(lo,Math.min(n,hi))
+ const frame=pic.frame
+ frame.setPointerCapture(e.pointerId)
+ frame.onpointermove=t=>{
+  if(t.pointerId!==e.pointerId)return
+  const dx=(t.clientX-e.clientX)/r.width,dy=(t.clientY-e.clientY)/r.height
+  if(!corner)pic.rect=[limit(x+dx,a,a+u-w),limit(y+dy,b,b+v-h),w,h]
+  else{
+   const left=corner.includes('w'),top=corner.includes('n')
+   const W=limit(w+(left?-dx:dx),Math.min(w,12/r.width),left?x+w-a:a+u-x)
+   const H=limit(h+(top?-dy:dy),Math.min(h,12/r.height),top?y+h-b:b+v-y)
+   const factor=Math.min((W*w*r.width**2+H*h*r.height**2)/((w*r.width)**2+(h*r.height)**2),(left?x+w:1-x)/w,(top?y+h:1-y)/h)
+   const nw=pic.cropping?W:w*factor,nh=pic.cropping?H:h*factor
+   pic.rect=[left?x+w-nw:x,top?y+h-nh:y,nw,nh]
+  }
+  pic.refresh()
+  if(!pic.cropping)for(const key of ['left','top','width','height'])node.style[key]=frame.style[key]
+ }
+ frame.onpointerup=t=>{
+  if(t.pointerId!==e.pointerId)return
+  frame.onpointermove=null;skipClick=true
+  if(!pic.cropping&&pic.rect.some((z,i)=>Math.abs(z-pic.m.rect[i])>1e-6)){
+   pic.m={...pic.m,rect:[...pic.rect]};save(pic.m)
+  }
+ }
+ frame.onpointercancel=()=>{endPicture();drawSlot(slot)}
+},true)
+
+
 
 const mobile=window.LumosAndroid
 const nativeApp=!!(mobile||window.lumos)
@@ -3958,12 +4162,13 @@ async function nativeCall(op,arg){
  mobile.authorize(arg.provider,arg.mode)
  })
  }
- if(op==='put'||op==='save'||op==='share'){
+ if(op==='put'||op==='save'||op==='share'||op==='print'){
  mobile.begin()
  for(let i=0;i<arg.bytes.length;i+=49152){
  const chunk=arg.bytes.subarray(i,i+49152)
  mobile.write(btoa(String.fromCharCode(...chunk)))
  }
+ if(op==='print'){mobile.printPdf(arg.title,arg.pages);return true}
  if(op==='share'){mobile.sharePdf(arg.title);return true}
  if(op==='save'){
  return new Promise((resolve,reject)=>{
@@ -4459,7 +4664,7 @@ async function prepareOffline(){
    if(worker.state==='redundant'&&!registration.active)offlineLabel.textContent='Offline setup failed · reload online'
   })
   await navigator.serviceWorker.ready
-  offlineLabel.textContent='Ready offline · 1.7.1'
+  offlineLabel.textContent='Ready offline · 1.8.0'
   navigator.storage?.persist?.().catch(()=>{})
  }catch{offlineLabel.textContent='Offline setup unavailable · use HTTPS'}
 }
