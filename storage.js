@@ -39,6 +39,15 @@ window.lumos=(()=>{
  return {put,async call(op,arg){
   switch(op){
    case 'put':return put(arg.bytes,arg.title,false,arg.owner)
+   case 'purge':{
+    if(!/^[a-f0-9]{64}$/.test(arg))throw Error('Invalid PDF id')
+    if(navigator.storage?.getDirectory)try{
+     const folder=await (await navigator.storage.getDirectory()).getDirectoryHandle('LumosPDF')
+     await folder.removeEntry(arg+'.pdf')
+    }catch(err){if(err.name!=='NotFoundError')throw err}
+    if(window.caches)await (await caches.open('LumosPDF')).delete(new URL('./LumosPDF/'+arg+'.pdf',location.href))
+    return transact(['pdf'],'readwrite',s=>s.delete(arg))
+   }
    case 'pdfKeys':return transact(['pdf'],'readonly',s=>s.getAllKeys())
    case 'pdf':{
     const bytes=await transact(['pdf'],'readonly',s=>s.get(arg))

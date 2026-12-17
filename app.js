@@ -39,13 +39,21 @@ async function api(path,body){
  if(!r.ok)throw Error(await r.json())
  return r.headers.get('content-type')==='application/pdf'?r.arrayBuffer():r.json()
 }
+const hiddenBooks=new Map()
 function apply(e){
- const b=books.get(e.id)
+ const b=books.get(e.id)||hiddenBooks.get(e.id)
  if(b&&['highlight','note','erase','meta'].includes(e.type))b.modified=Math.max(b.modified||0,e.modified||0)
  switch(e.type){
  case 'skip':break
+ case 'visibility':
+  if(b){
+   if(e.hidden){books.delete(e.id);hiddenBooks.set(e.id,b)}
+   else{hiddenBooks.delete(e.id);books.set(e.id,b)}
+  }
+  break
+ case 'discard':books.delete(e.id);hiddenBooks.delete(e.id);break
  case 'meta':if(b){b.tags=Array.isArray(e.tags)?e.tags.filter(t=>typeof t==='string'):[];b.favorite=!!e.favorite}break
- case 'book':if(books.has(e.id))break;books.set(e.id,{...e,page:1,lists:new Set(),marks:new Map(),pdfOriginal:new Map(),pdfErased:new Set()});break
+ case 'book':if(b){hiddenBooks.delete(e.id);books.set(e.id,b);break;}books.set(e.id,{...e,page:1,lists:new Set(),marks:new Map(),pdfOriginal:new Map(),pdfErased:new Set()});break
  case 'list':if(/^#[0-9a-f]{6}$/i.test(e.folderColor))folderColors.set(e.id,e.folderColor);lists.set(e.id,e.title);parents.set(e.id,e.parent||'');break
  case 'member':if(!b)break;if(e.on)b.lists.add(e.list);else b.lists.delete(e.list);break
  case 'page':if(!b)break;b.page=e.page;break
@@ -153,8 +161,8 @@ async function sourceRecord(id,value){
   r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result)
  })
  try{return await new Promise((resolve,reject)=>{
-  const tx=db.transaction('sources',value?'readwrite':'readonly'),store=tx.objectStore('sources')
-  const r=value?store.put(value,id):store.get(id)
+  const tx=db.transaction('sources',value!==undefined?'readwrite':'readonly'),store=tx.objectStore('sources')
+  const r=value===null?store.delete(id):value?store.put(value,id):store.get(id)
   tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error)
  })}finally{db.close()}
 }
@@ -1158,7 +1166,7 @@ let continuous=localStorage.pagesMode!=='single',observer,slots=[],activeSlot,sc
 const visibleSlots=new Set()
 function disposePages(){
  clearFingerSelection()
- stopZoomTween();cancelAnimationFrame(pinchFrame);pinchFrame=0;pinchTarget=null
+ clearPreview();cancelAnimationFrame(tapZoom);stopZoomTween();cancelAnimationFrame(pinchFrame);pinchFrame=0;pinchTarget=null
  finishComment()
  if(editor)finishTyping()
  resetEdit()
@@ -1260,7 +1268,7 @@ async function loadSlot(slot){
  return slot.promise
 }
 function unloadSlot(slot){
- if(fingerSelection?.slot===slot)return
+ if(preview||fingerSelection?.slot===slot)return
  if(slot===editor?.slot||slot===activeSlot||!slot.promise)return
  if(editor?.slot===slot)finishTyping()
  slot.gen++;slot.job?.cancel();slot.promise=null;slot.ready=false;slot.replaceChildren()
@@ -1354,7 +1362,49 @@ scroller.addEventListener('wheel',e=>{
  if(!e.ctrlKey&&!e.metaKey)return
  e.preventDefault();if(activeSlot)wheelZoom(e,anchorAt(e.clientX,e.clientY))
 },{passive:false})
-let pinchFrame=0,pinchTarget
+let pinchFrame=0,pinchTarget,preview
+// During touch zoom composite the rendered sheets. Resize the document once on release.
+function clearPreview(){
+ if(!preview)return
+ for(const {s} of preview.pages){s.style.removeProperty('transform');s.style.removeProperty('transform-origin');s.style.removeProperty('will-change')}
+ preview=null
+}
+function startPreview(at){
+ clearPreview();clearTimeout(zoomTimer)
+ if(spread||!activeSlot)return
+ const r=scroller.getBoundingClientRect()
+ const origin=slots[continuous?at.n-1:0]||activeSlot
+ const pages=[]
+ for(const s of visibleSlots){
+  if(!s.ready)continue
+  const b=s.getBoundingClientRect()
+  pages.push({s,x:b.left-r.left,y:b.top-r.top,w:b.width,h:b.height})
+ }
+ const base=pages.find(p=>p.s===origin)
+ if(!base)return
+ preview={pages,base,viewport:r.width,top:parseFloat(getComputedStyle(scroller).paddingTop)}
+ for(const {s} of pages){s.style.transformOrigin='0 0';s.style.willChange='transform'}
+}
+function previewZoom(z,at){
+ if(!preview)return zoomTo(z,at)
+ const {pages,base,viewport,top}=preview
+ const target=Math.max(.25,Math.min(4,z)),ratio=target/scale
+ const width=base.w*ratio
+ const x=width<=viewport-8?(viewport-width)/2:Math.min(4,Math.max(viewport-width-4,at.x-at.fx*width))
+ let y=at.y-at.fy*base.h*ratio
+ if(!continuous||base.s.num===1)y=Math.min(top,y)
+ for(const p of pages){
+  const gap=(p.s.num-base.s.num)*9
+  const dx=x+(p.x-base.x)*ratio-p.x,dy=y+(p.y-base.y-gap)*ratio+gap-p.y
+  p.s.style.transform='translate3d('+dx+'px,'+dy+'px,0) scale('+ratio+')'
+ }
+ const label=Math.round(target*100)+'%'
+ if(percent.textContent!==label)percent.textContent=label
+}
+function commitPreview(z,at){
+ clearPreview();zoomTo(z,at)
+}
+
 function refreshZoom(){
  for(const s of visibleSlots){
   if(fingerSelection?.slot===s||!s.ready||s.oldScale===scale||!s.isConnected)continue
@@ -1371,17 +1421,17 @@ scroller.addEventListener('touchstart',e=>{
  manualUntil=0
  if(e.touches.length!==2||!activeSlot)return
  e.preventDefault();resetEdit();cancelPen();drag=null;overlay()
- stopZoomTween();const f=pinchInfo(e.touches);gesture={...f,scale,anchor:anchorAt(f.x,f.y)}
+ cancelAnimationFrame(tapZoom);clearPreview();stopZoomTween();const f=pinchInfo(e.touches);gesture={...f,scale,anchor:anchorAt(f.x,f.y)};startPreview(gesture.anchor)
 },{passive:false})
 scroller.addEventListener('touchmove',e=>{
  if(!gesture||e.touches.length!==2)return
  e.preventDefault();const f=pinchInfo(e.touches)
  pinchTarget={z:gesture.scale*f.d/Math.max(1,gesture.d),anchor:{...gesture.anchor,x:gesture.anchor.x+f.x-gesture.x,y:gesture.anchor.y+f.y-gesture.y}}
- if(!pinchFrame)pinchFrame=requestAnimationFrame(()=>{pinchFrame=0;if(gesture&&pinchTarget)zoomTo(pinchTarget.z,pinchTarget.anchor)})
+ if(!pinchFrame)pinchFrame=requestAnimationFrame(()=>{pinchFrame=0;if(gesture&&pinchTarget)previewZoom(pinchTarget.z,pinchTarget.anchor)})
 },{passive:false})
 function endGesture(e){
  if(!gesture||e.touches.length>=2)return
- cancelAnimationFrame(pinchFrame);pinchFrame=0;if(pinchTarget)zoomTo(pinchTarget.z,pinchTarget.anchor);pinchTarget=null;gesture=null;clearTimeout(zoomTimer);refreshZoom()
+ cancelAnimationFrame(pinchFrame);pinchFrame=0;if(pinchTarget)commitPreview(pinchTarget.z,pinchTarget.anchor);else clearPreview();pinchTarget=null;gesture=null
 }
 scroller.addEventListener('touchend',endGesture);scroller.addEventListener('touchcancel',endGesture)
 function switchMode(){
@@ -1405,11 +1455,16 @@ bar.addEventListener('wheel',e=>{
  e.preventDefault();wheelZoom(e,anchorAt())
 },{passive:false})
 bar.addEventListener('touchstart',e=>{
- if(e.touches.length===2&&activeSlot){e.preventDefault();gesture={...pinchInfo(e.touches),scale,anchor:anchorAt()}}
+ if(e.touches.length===2&&activeSlot){
+  e.preventDefault();cancelAnimationFrame(tapZoom);clearPreview();stopZoomTween()
+  gesture={...pinchInfo(e.touches),scale,anchor:anchorAt()};startPreview(gesture.anchor)
+ }
 },{passive:false})
 bar.addEventListener('touchmove',e=>{
  if(!gesture||e.touches.length!==2)return
- e.preventDefault();zoomTo(gesture.scale*pinchInfo(e.touches).d/Math.max(1,gesture.d),gesture.anchor)
+ e.preventDefault()
+ pinchTarget={z:gesture.scale*pinchInfo(e.touches).d/Math.max(1,gesture.d),anchor:gesture.anchor}
+ if(!pinchFrame)pinchFrame=requestAnimationFrame(()=>{pinchFrame=0;if(gesture&&pinchTarget)previewZoom(pinchTarget.z,pinchTarget.anchor)})
 },{passive:false})
 bar.addEventListener('touchend',endGesture);bar.addEventListener('touchcancel',endGesture)
 
@@ -2681,6 +2736,7 @@ function phoneZoom(){
  !e.target.closest('button,input,textarea,.typedMark,.lineTarget,.strokes path')&&e.target.closest('.sheet')?.ready
  function toggle(x,y){
  if(zoomTimer)clearTimeout(zoomTimer)
+ clearPreview();stopZoomTween()
  const anchor=anchorAt(x,y)
  const reset=!fitPage&&scale>1.1
  fitPage=false
@@ -2689,12 +2745,14 @@ function phoneZoom(){
  const heights=samples.map(n=>n.getBoundingClientRect().height/scale).filter(h=>h>1).sort((a,b)=>a-b)
  const typical=heights[Math.floor(heights.length/2)]||10
  const target=reset?1:Math.min(3,Math.max(2,16/typical)),from=scale,start=performance.now(),source=doc
- cancelAnimationFrame(tapZoom)
+ cancelAnimationFrame(tapZoom);startPreview(anchor)
  function step(now){
   if(source!==doc||gesture||!current)return
-  const t=clamp((now-start)/220)
-  zoomTo(from+(target-from)*(1-(1-t)**3),anchor)
-  if(t<1)tapZoom=requestAnimationFrame(step)
+  const t=clamp((now-start)/265)
+  if(t===1){commitPreview(target,anchor);tapZoom=0;return}
+  const ease=t*t*(3-2*t)
+  previewZoom(from*Math.pow(target/from,ease),anchor)
+  tapZoom=requestAnimationFrame(step)
  }
  tapZoom=requestAnimationFrame(step)
  }
@@ -3260,7 +3318,7 @@ function librarySections(){
  if(!active&&!favoritesOnly&&!$('#search').value){
   const recent=el('section','');recent.id='recentSection';recent.append(el('h2','Recents'))
   const row=el('div','')
-  for(const book of recentBooks()){const b=button('',()=>openBook(book));b.className='recentBook';b.title=book.title;b.append(el('i','PDF'),el('b',book.title),el('small','Page '+book.page));row.append(b);decorateBook(book,b);queueCover(b,book)}
+  for(const book of recentBooks()){const b=button('',()=>openBook(book));b.className='recentBook';b.title=book.title;b.append(el('i','PDF'),el('b',book.title),el('small','Page '+book.page));const wrap=el('div',''),more=button('⋯',()=>bookPanel(book));wrap.className='recentItem';more.className='recentOptions';more.title=more.ariaLabel='Options for '+book.title;wrap.append(b,more);row.append(wrap);decorateBook(book,b);queueCover(b,book)}
   if(!row.children.length)row.append(el('small','Recently opened PDFs will appear here.'))
   recent.append(row);$('.intro').before(recent)
  }
@@ -3955,7 +4013,7 @@ function saveMetadata(b,changes){
  return save({id:b.id,type:'meta',tags:b.tags||[],favorite:!!b.favorite,modified:Date.now(),...changes})
 }
 function bookActions(b){
- return [['Open',()=>{close();openBook(b)}],[b.favorite?'Remove favorite':'☆ Favorite',()=>saveMetadata(b,{favorite:!b.favorite})],['File location',()=>bookPanel(b)],['Tags',()=>tagsPanel(b)],['Sync',()=>selectivePanel(b.id)],['History',()=>historyPanel(b)]]
+ return [['Open',()=>{close();openBook(b)}],[b.favorite?'Remove favorite':'☆ Favorite',()=>saveMetadata(b,{favorite:!b.favorite})],['File location',()=>bookPanel(b)],['Tags',()=>tagsPanel(b)],['Sync',()=>selectivePanel(b.id)],['History',()=>historyPanel(b)],...(installed?[['Remove from Library',()=>removePanel(b,false)],['Delete PDF…',()=>removePanel(b,true)]]:[])]
 }
 function decorateBook(b,cover,card){
  cover.classList.toggle('openBook',opened.has(b.id))
@@ -4036,7 +4094,8 @@ async function historyPanel(b){
  const box=modal('Version history'),list=el('section','')
  box.append(el('p','Restore edits and annotations on this device. Use Save to write the restored version to the linked file.'),list)
  const rows=await api('events?after=0')
- const events=rows.map(r=>JSON.parse(r.payload)).filter(e=>e.id===b.id&&['highlight','note','erase'].includes(e.type))
+ const records=rows.map(r=>JSON.parse(r.payload)).filter(e=>e.id===b.id)
+ const events=records.slice(records.map(e=>e.type).lastIndexOf('discard')+1).filter(e=>['highlight','note','erase'].includes(e.type))
  if(events.some(e=>e.pdfRef||e.mark?.startsWith(pdfMarkPrefix))){
   let job
   try{
@@ -4092,6 +4151,7 @@ function settingsPanel(){
  toggle('Stylus pressure','pen',localStorage.pencilPressure!=='off',on=>{localStorage.pencilPressure=on?'on':'off';penUI()})
  section('Library')
  action('Search inside PDFs','find',librarySearch)
+ if(hiddenBooks.size)action('Removed PDFs','folder',removedPanel)
  if(installed){
   action('Cloud & sync','cloud',()=>{close();$('#cloudSettings').click()})
   action('Choose what syncs','folder',()=>selectivePanel())
@@ -4165,7 +4225,7 @@ async function conflictPanel(){
   row.append(actions(button('Keep device',()=>resolve('local')),button('Use cloud',()=>resolve('remote'))));root.append(row)
  }
 }
-const lumosVersion=desktopUI||ipadUI?'1.12.1':'1.12.0'
+const lumosVersion='1.13.0'
 function dueUpdate(version,now=Date.now()){
  const prior=JSON.parse(localStorage.updateNotice||'null')
  if(prior?.version===version&&(prior.count>=2||now-prior.time<7*86400000))return false
@@ -4432,6 +4492,56 @@ function accountIcon(button,photo){
  image.src=photo;button.replaceChildren(image)
 }
 
+function removedPanel(){
+ const box=modal('Removed PDFs')
+ for(const b of hiddenBooks.values())box.append(button('Restore · '+b.title,async()=>{
+  await save({type:'visibility',id:b.id,hidden:false});close();toast('Restored to Library')
+ }))
+}
+function removePanel(b,deleting){
+ const box=modal(deleting?'Delete PDF?':'Remove from Library?')
+ const linked=!!(space&&cloudPrefs.provider&&cloudPrefs.librarySpace===space)
+ const all=linked&&(accountIds.has(b.id)||cloudPrefs.deviceSync!=='off'||JSON.parse(cloudPrefs.remoteFiles||'null')?.files?.includes(b.id+'.pdf'))
+ const status=el('p','')
+ box.append(el('p',b.title),el('p',deleting?
+  'Delete the Lumos copy and its edits. Original files and separately saved downloads stay untouched.':
+  'Hide this PDF on this device. Restore it anytime from Settings → Removed PDFs.'))
+ if(deleting)box.append(el('p',all?'All devices includes the connected cloud library. Devices update when they sync.':linked?'This PDF is local to this device.':'Connect cloud sync to delete from all devices.'))
+ box.append(status)
+ async function perform(scope){
+  if(syncing||accountBusy||loading||books.get(b.id)!==b||scope==='all'&&!all){status.textContent='Library is busy or has changed. Try again shortly.';return}
+  for(const n of box.querySelectorAll('button'))n.disabled=true
+  try{
+   if(scope==='hide'){
+    await releaseBook(b.id)
+    await save({type:'visibility',id:b.id,hidden:true})
+   }else await discardPdf(b.id,scope==='all'?space:'')
+   if(status.isConnected)close()
+   toast(scope==='hide'?'Removed from Library':scope==='all'?'Removed here. Deletion will sync across devices.':'Deleted from this device')
+   if(scope==='all'&&!checkingStorage)syncCloud(cloudPrefs.provider).catch(err=>{cloudMessage=err.message;toast('Cloud deletion pending. '+err.message)})
+  }catch(err){
+   status.textContent=err.message
+   for(const n of box.querySelectorAll('button'))n.disabled=n.classList.contains('deleteChoice')&&!all
+  }
+ }
+ if(deleting){
+  const everywhere=button('Delete from all devices',()=>perform('all'))
+  everywhere.disabled=!all;everywhere.className='deleteChoice'
+  box.append(button('Delete from this device only',()=>perform('device')),everywhere)
+ }else box.append(button('Remove from Library',()=>perform('hide')))
+ box.append(button('Cancel',close))
+}
+async function releaseBook(id){
+ const t=opened.get(id)
+ if(t){
+  if(loading||!finishTyping())throw Error('Finish editing and try again.')
+  if(current===t.book)library()
+  await closeBook(t)
+ }
+ await pendingEdit
+ localStorage.recentBooks=JSON.stringify(recentBooks().filter(b=>b.id!==id).map(b=>b.id))
+}
+
 // PDF references identify the same source annotation across devices and reloads.
 // Keep the original PDF bytes intact. Only user edits enter the event stream.
 const pdfMarkPrefix='ed1a0000'
@@ -4519,14 +4629,16 @@ async function pageMarkup(book,p){
   // Preserve form fields, stamps, signatures and other unsupported appearances.
   if(items.every(a=>refs.has(a.id)||a.subtype==='Popup'))options.annotationMode=pdf.AnnotationMode.DISABLE
   else{
-   const ops=await p.getOperatorList(),skip=new Set()
+   // The render stream can be optimized differently from getOperatorList().
+   // Skip only the appearance for editable marks, using the live stream.
    let hidden=false
-   for(let i=0;i<ops.fnArray.length;i++){
-    if(ops.fnArray[i]===pdf.OPS.beginAnnotation)hidden=refs.has(ops.argsArray[i][0])
-    if(hidden)skip.add(i)
-    if(ops.fnArray[i]===pdf.OPS.endAnnotation)hidden=false
+   options.operationsFilter=(i,ops)=>{
+    const op=ops.fnArray[i]
+    if(op===pdf.OPS.beginAnnotation)hidden=refs.has(ops.argsArray[i][0])
+    const paint=!hidden
+    if(op===pdf.OPS.endAnnotation)hidden=false
+    return paint
    }
-   options.operationsFilter=i=>!skip.has(i)
   }
  }
  return {items,refs,options}
@@ -4906,7 +5018,7 @@ async function useSpace(next){
  for(const tab of [...opened.values()])if(!keep.has(tab.book.id))await closeBook(tab)
  resetProfileUI();spaceEpoch++;space=next;seq=0;active=''
  deviceIds.clear();accountIds.clear()
- books.clear();lists.clear();folderColors.clear();parents.clear();undoStack.length=redoStack.length=0
+ books.clear();hiddenBooks.clear();lists.clear();folderColors.clear();parents.clear();undoStack.length=redoStack.length=0
  $('#search').value=''
  await sync()
  for(const tab of opened.values()){
@@ -4990,7 +5102,13 @@ async function cloudFolder(provider,token){
   folderPath='OneDrive'+(root.parentReference?.path?.split(':').pop()||'')+'/'+(root.name||'App folder')
  }
  const files=new Map((await list("'"+folder+"' in parents")).map(f=>[f.name,f.id]))
- return {folderId:folder,folderPath,files,async get(name){
+ return {folderId:folder,folderPath,files,async trash(name){
+ if(!/^[a-f0-9]{64}\.pdf$/.test(name)||!files.get(name))return
+ const id=encodeURIComponent(files.get(name))
+ if(google)await request(drive+'/'+id,'PATCH',JSON.stringify({trashed:true}),'application/json')
+ else await request(graph+'/items/'+id,'DELETE')
+ files.delete(name)
+ },async get(name){
  const id=encodeURIComponent(files.get(name))
  if(google)return request(drive+'/'+id+'?alt=media')
  const item=await (await request(graph+'/items/'+id+'?$select=id,@microsoft.graph.downloadUrl')).json()
@@ -5033,13 +5151,57 @@ function allowedEntries(all,pref){
  for(const e of all.values())if(e.type==='member'&&e.on&&groups.has(e.list))ids.add(e.id)
  return e=>e.type==='list'?groups.has(e.id):ids.has(e.id)&&(e.type!=='member'||groups.has(e.list))
 }
+// Retire only the managed library copy. Never unlink an external source path.
+async function discardPdf(id,target,remoteStamp){
+ if(!/^[a-f0-9]{64}$/.test(id))throw Error('Invalid PDF')
+ if(typeof releaseBook==='function')await releaseBook(id)
+ const owners=new Set()
+ for(const row of await nativeCall('events',0)){
+  const e=JSON.parse(row.payload)
+  if(e.id!==id)continue
+  const owner=e._owner??(legacyDownloads.has(id)?localStorage.legacySpace:'')
+  if(e.type==='book')owners.add(owner)
+  if(e.type==='discard')owners.delete(owner)
+ }
+ const visible=[...owners].filter(v=>!v||v===space||v===profileSpace)
+ const stamp=remoteStamp||[lastStamp=Math.max(Date.now(),lastStamp+1),cloudPrefs.deviceId||=crypto.randomUUID()]
+ const changes=visible.map(owner=>({type:'discard',id,_owner:owner,target,_stamp:stamp,requested:!!target&&!remoteStamp}))
+ if(target&&!visible.includes(target))changes.push({type:'discard',id,_owner:target,target,_stamp:stamp,requested:!remoteStamp})
+ if(!changes.length)return
+ await nativeCall('add',changes)
+ if(visible.length===owners.size){
+  await nativeCall('purge',id)
+  if(typeof browserSources!=='undefined'){
+   browserSources.delete(id);await sourceRecord(id,null).catch(()=>{})
+   localStorage.removeItem('relative.'+id)
+  }
+ }
+ await sync()
+}
 async function reconcile(folder){
  const device=cloudPrefs.deviceId||=crypto.randomUUID(),name='library-'+device+'.json'
+ const evicted=new Set(),requested=new Set()
  async function local(){
+ evicted.clear();requested.clear()
  const latest=new Map()
  for(const row of visibleRows(await nativeCall('events',0),cloudPrefs.deviceSync==='off')){
  const e=JSON.parse(row.payload)
- if(e.type==='skip')continue
+ if(e.type==='skip'||e.type==='visibility')continue
+ const key=e.id+'/book'
+ if(e.type==='discard'){
+  if(e.target&&e.target===space){
+   for(const [k,record] of latest)if(record.id===e.id)latest.delete(k)
+   latest.set(key,{type:'book',title:'',id:e.id,deleted:true,_stamp:e._stamp})
+   if(e.requested)requested.add(e.id)
+  }else evicted.add(e.id)
+  continue
+ }
+ if(e.type==='book'){
+  const prior=latest.get(key)
+  if(prior?.deleted&&!e._stamp)e._stamp=[prior._stamp[0]+1,device]
+  else if(prior?._stamp?.[0]>1e12&&!e._stamp)e._stamp=prior._stamp
+  evicted.delete(e.id);requested.delete(e.id)
+ }
  e._stamp??=[row.seq,device]
  latest.set(entity(e),e)
  }
@@ -5062,8 +5224,9 @@ async function reconcile(folder){
   if(detail.id===book.id&&detail.type==='meta'&&Array.isArray(detail.tags)&&detail.tags.every(t=>typeof t==='string'))entries.push(detail)
  }
  for(const e of entries){
- if(e)delete e._owner
+ if(e){delete e._owner;delete e.requested}
  if(!e||!['book','meta','list','note','highlight','page','erase','member'].includes(e.type)||!/^([a-f0-9]{64}|[a-f0-9-]{36})$/.test(e.id)||!Number.isSafeInteger(e._stamp?.[0])||typeof e._stamp[1]!=='string')throw Error('Invalid sync record')
+ if('deleted' in e&&(e.type!=='book'||e.deleted!==true||e.title!==''||e._stamp[0]<1e12))throw Error('Invalid deletion in sync data')
  if(e.type==='meta'&&(!Array.isArray(e.tags)||!e.tags.every(t=>typeof t==='string')))throw Error('Invalid PDF details')
  if(e.type==='book'&&(!/^[a-f0-9]{64}$/.test(e.id)||typeof e.title!=='string'))throw Error('Invalid document in sync data')
  if(['note','highlight','erase'].includes(e.type)&&!/^([a-f0-9-]{36}|[a-f0-9]{64})$/.test(e.mark))throw Error('Invalid annotation in sync data')
@@ -5073,7 +5236,16 @@ async function reconcile(folder){
  if(newer(e,known.get(key)))known.set(key,e)
  }
  }
- const allowed=allowedEntries(known,pref)
+ const selected=allowedEntries(known,pref),deleted=new Set()
+ for(const [key,e] of known){
+  if(e.type!=='book'||e.deleted!==true)continue
+  deleted.add(e.id)
+  const own=snapshot.get(key)
+  if(own&&!own.deleted&&space&&(selected(own)||accountIds.has(e.id)))await discardPdf(e.id,space,e._stamp)
+ }
+ const allowed=e=>deleted.has(e.id)?e.type==='book'&&e.deleted===true:
+  selected(e)&&(!evicted.has(e.id)||folder.files.has(e.id+'.pdf'))
+ for(const [key,pair] of conflicts)if(deleted.has(pair.local.id))conflicts.delete(key)
  for(const [k,e] of known)if(!allowed(e))known.delete(k)
  for(const [key,e] of remote){
   const own=snapshot.get(key)
@@ -5087,19 +5259,20 @@ async function reconcile(folder){
  const total=[...known.values()].filter(e=>e.type==='book').length
  const cached=typeof ipadUI!=='undefined'&&ipadUI?new Set(await nativeCall('pdfKeys')):null
  for(const [key,e] of known){
- if(e.type!=='book')continue
+ if(e.type!=='book'||e.deleted||evicted.has(e.id))continue
  syncProgress('Syncing '+(++snapshots)+' / '+total)
  const file=e.id+'.pdf'
  const missing=cached&&snapshot.has(key)&&!cached.has(e.id)
- if(!snapshot.has(key)||missing){
+ if(!snapshot.has(key)||snapshot.get(key).deleted||missing){
  if(!folder.files.has(file))throw Error('PDF missing from the cloud folder: '+e.title)
  const bytes=new Uint8Array(await (await folder.get(file)).arrayBuffer())
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
  if(hash!==e.id)throw Error('Cloud PDF checksum failed')
  if(missing)await window.lumos.put(bytes,e.title,true)
  else await localApi('pdf?title='+encodeURIComponent(e.title)+'&owner='+encodeURIComponent(space),bytes)
+ if(e._stamp[0]>1e12)await nativeCall('add',[{...e,_owner:space}])
  if(typeof mirrorDownload==='function')await mirrorDownload(e,bytes)
- }else if(!folder.files.has(file)){await folder.put(file,await nativeCall('pdf',e.id),'application/pdf');folder.files.set(file,null)}
+ }else if(!folder.files.has(file)){await folder.put(file,await nativeCall('pdf',e.id),'application/pdf');if(!folder.files.has(file))folder.files.set(file,null)}
  }
  const currentLocal=await local(),changes=[]
  for(const [key,e] of known){
@@ -5124,6 +5297,8 @@ async function reconcile(folder){
  await folder.put(name,body,'application/json')
  cloudPrefs.lastDigest=digest
  }
+ // Publish the deletion first so an interrupted sync cannot resurrect the PDF.
+ for(const id of requested)if(deleted.has(id)&&folder.files.has(id+'.pdf'))await folder.trash(id+'.pdf')
  if(typeof sourceRecord==='function')await sourceRecord(syncKey,{stamps,conflicts:[...conflicts]})
 }
 async function syncCloud(provider,connect=false,onAuthorized){
@@ -5302,7 +5477,7 @@ async function prepareOffline(){
    if(worker.state==='redundant'&&!registration.active)offlineLabel.textContent='Offline setup failed · reload online'
   })
   await navigator.serviceWorker.ready
-  offlineLabel.textContent='Ready offline · 1.12.1'
+  offlineLabel.textContent='Ready offline · 1.13.0'
   navigator.storage?.persist?.().catch(()=>{})
  }catch{offlineLabel.textContent='Offline setup unavailable · use HTTPS'}
 }
